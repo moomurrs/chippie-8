@@ -1,25 +1,35 @@
-#include <raylib.h>
+#include "raylib.h"
+#include "resource_dir.h"  // utility header for SearchAndSetResourceDir
 #define RAYGUI_IMPLEMENTATION
 #include "../include/raygui.h"
-#undef RAYGUI_IMPLEMENTATION            // Avoid including raygui implementation again
+#undef RAYGUI_IMPLEMENTATION  // Avoid including raygui implementation again
 #define GUI_WINDOW_FILE_DIALOG_IMPLEMENTATION
-#include "../include/gui_window_file_dialog.h"
 #include <iostream>
-#include "../include/chippie.h"
 #include <string>
 
-constexpr auto SCREEN_WIDTH  = 850;
+#include "../include/chippie.h"
+#include "gui_window_file_dialog.h"
+#include "spdlog/spdlog.h"
+
+constexpr auto SCREEN_WIDTH = 850;
 constexpr auto SCREEN_HEIGHT = 550;
 
-
 int main() {
+    // Tell the window to use vsync and work on high DPI displays
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+
+    // Create the window and OpenGL context
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
     spdlog::set_level(spdlog::level::critical);
 
+    // Utility function from resource_dir.h to find the resources folder and set
+    // it as the current working directory so we can load from it
+    SearchAndSetResourceDir("resources");
+
     // name and fully-qualified path of rom file
     std::string default_rom = "Brix_Gustafsson_1990.ch8";
-    std::string file_qualified_path = "../roms/" + default_rom; // default rom
-    std::string rom_text = default_rom; // default rom
+    std::string file_qualified_path = "../roms/" + default_rom;  // default rom
+    std::string rom_text = default_rom;                          // default rom
 
     Chippie chippie{};
     chippie.load_rom_to_ram(file_qualified_path.c_str());
@@ -44,27 +54,30 @@ int main() {
     int rom_text_y = status_text_y + 50;
     int rom_text_size = 25;
 
-
-    GuiWindowFileDialogState fileDialogState = InitGuiWindowFileDialog(GetWorkingDirectory());
+    GuiWindowFileDialogState fileDialogState =
+        InitGuiWindowFileDialog(GetWorkingDirectory());
 
     bool exitWindow = false;
-    //chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
-    //chippie.memory().ram(0x1FF) = 1; // force input
+    // chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
+    // chippie.memory().ram(0x1FF) = 1; // force input
 
     int halt_program = 0;
     bool step_forward = false;
 
     std::string status = "RUNNING";
 
-    while (!WindowShouldClose()){
-
+    // game loop
+    while (!WindowShouldClose()) {
         exitWindow = WindowShouldClose();
 
-        if (fileDialogState.SelectFilePressed){
+        if (fileDialogState.SelectFilePressed) {
             // Load ROM file (if supported extension)
-            if (IsFileExtension(fileDialogState.fileNameText, ".ch8")){
-                // grab rom's fully-qualified path + name, using the platform-specific path separator
-                file_qualified_path = TextFormat("%s" PATH_SEPERATOR "%s", fileDialogState.dirPathText, fileDialogState.fileNameText);
+            if (IsFileExtension(fileDialogState.fileNameText, ".ch8")) {
+                // grab rom's fully-qualified path + name, using the
+                // platform-specific path separator
+                file_qualified_path = TextFormat("%s" PATH_SEPERATOR "%s",
+                                                 fileDialogState.dirPathText,
+                                                 fileDialogState.fileNameText);
                 // load rom into ram
                 chippie.load_rom_to_ram(file_qualified_path.c_str());
                 rom_text = fileDialogState.fileNameText;
@@ -78,66 +91,70 @@ int main() {
         // load next instruction into memory
         chippie.fetch();
 
-        GuiSetState(STATE_NORMAL); // always draw toggle
+        GuiSetState(STATE_NORMAL);  // always draw toggle
         // get current state of toggle
-        GuiToggleSlider((Rectangle){
-                (float)chippie.display().left_pixel(20),
-                (float)chippie.display().bottom_pixel(10),
-                90, 30 },
+        GuiToggleSlider(
+            (Rectangle){(float)chippie.display().left_pixel(20),
+                        (float)chippie.display().bottom_pixel(10), 90, 30},
             "RUN;HALT", &halt_program);
 
         // execute opcode if toggle slider is ON
-        if(!halt_program){
+        if (!halt_program) {
             // resume program normally
             // draw disable step button
             GuiSetState(STATE_DISABLED);
-            GuiButton((Rectangle){
-                    (float) step_x,
-                    (float) step_y,
-                    (float) step_width, 30 },
-                "Step Forward");
+            GuiButton((Rectangle){(float)step_x, (float)step_y,
+                                  (float)step_width, 30},
+                      "Step Forward");
             // execute instruction
             chippie.decode_execute_opcode();
-            //update clocks
+            // update clocks
             chippie.tick();
-            DrawText("next opcode: 0x----", op_text_x, op_text_y, op_text_size, GRAY);
+            DrawText("next opcode: 0x----", op_text_x, op_text_y, op_text_size,
+                     GRAY);
             status = "RUNNING";
-            //DrawText(TextFormat("Status : %s", status.c_str()), status_text_x, status_text_y, status_text_size, GREEN);
+            // DrawText(TextFormat("Status : %s", status.c_str()),
+            // status_text_x, status_text_y, status_text_size, GREEN);
 
-        }else{
+        } else {
             // program halted
             // enable step-forward
             GuiSetState(STATE_NORMAL);
             // get current state of button
-            step_forward = GuiButton((Rectangle){
-                    (float) step_x,
-                    (float) step_y,
-                    (float) step_width, 30 },
-                "Step Forward");
+            step_forward = GuiButton((Rectangle){(float)step_x, (float)step_y,
+                                                 (float)step_width, 30},
+                                     "Step Forward");
 
-            DrawText(TextFormat("next opcode: 0x%04x", chippie.get_instruction()), op_text_x, op_text_y, op_text_size, ORANGE);
+            DrawText(
+                TextFormat("next opcode: 0x%04x", chippie.get_instruction()),
+                op_text_x, op_text_y, op_text_size, ORANGE);
 
-            if(step_forward){
+            if (step_forward) {
                 // execute instruction
                 chippie.decode_execute_opcode();
-                //update clocks
+                // update clocks
                 chippie.tick();
             }
             status = "HALTED";
-            DrawText(TextFormat("Status : %s", status.c_str()), status_text_x, status_text_y, status_text_size, GREEN);
+            DrawText(TextFormat("Status : %s", status.c_str()), status_text_x,
+                     status_text_y, status_text_size, GREEN);
         }
-        DrawText(TextFormat("Status : %s", status.c_str()), status_text_x, status_text_y, status_text_size, GREEN);
-        DrawText(TextFormat("ROM : %s", rom_text.c_str()), rom_text_x, rom_text_y, rom_text_size, SKYBLUE);
-        DrawText("Made by Murun", SCREEN_WIDTH - 175, SCREEN_HEIGHT - 25, 20, MAROON);
-
+        DrawText(TextFormat("Status : %s", status.c_str()), status_text_x,
+                 status_text_y, status_text_size, GREEN);
+        DrawText(TextFormat("ROM : %s", rom_text.c_str()), rom_text_x,
+                 rom_text_y, rom_text_size, SKYBLUE);
+        DrawText("Made by Murun", SCREEN_WIDTH - 175, SCREEN_HEIGHT - 25, 20,
+                 MAROON);
 
         chippie.display().render();
 
-        GuiSetState(STATE_NORMAL); // always draw load button
+        GuiSetState(STATE_NORMAL);  // always draw load button
         // raygui: controls drawing
         //----------------------------------------------------------------------------------
         if (fileDialogState.windowActive) GuiLock();
-        if (GuiButton((Rectangle){ 20, 20, 140, 30 }, GuiIconText(ICON_FILE_OPEN, "Open ROM"))) fileDialogState.windowActive = true;
+        if (GuiButton((Rectangle){20, 20, 140, 30},
+                      GuiIconText(ICON_FILE_OPEN, "Open ROM")))
+            fileDialogState.windowActive = true;
         GuiUnlock();
         // GUI: Dialog Window
         //--------------------------------------------------------------------------------
@@ -145,9 +162,9 @@ int main() {
 
         // end frame
         EndDrawing();
-
     }
 
+    // destroy the window and cleanup the OpenGL context
     CloseWindow();
     return 0;
 }

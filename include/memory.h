@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <algorithm>
-#include <spdlog/spdlog.h>
+#include "spdlog/spdlog.h"
 #include <random>
 #include <raylib.h>
 
