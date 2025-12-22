@@ -205,7 +205,7 @@ if (downloadRaylib) then
         includedirs { "../src" }
         includedirs { "../include" }
 
-        links {"raylib", "fmt"}
+        links {"raylib"}
 
         cdialect "C17"
         cppdialect "C++17"
@@ -220,7 +220,7 @@ if (downloadRaylib) then
             dependson {"raylib"}
             links {"raylib.lib"}
             characterset ("Unicode")
-            buildoptions { "/Zc:__cplusplus" }
+            buildoptions { "/Zc:__cplusplus", "/utf-8" }
 
         filter "system:windows"
             defines{"_WIN32"}

@@ -76,7 +76,9 @@ public:
     // clear entire screen
     void clear(){
         //if(!timer.is_timer_done()) return
-        std::fill(std::begin(pixel_buffer.at(0)), std::end(pixel_buffer.at(31)), 0);
+        for (auto& row : pixel_buffer) {
+            std::fill(row.begin(), row.end(), 0);
+        }
         render_all(background_color);
         /*
         DrawRectangle(width_offset,

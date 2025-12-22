@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <algorithm>
-#include "spdlog/spdlog.h"
+#include <spdlog/spdlog.h>
 #include <random>
 #include <raylib.h>
 
@@ -48,7 +48,7 @@ public:
     // seed random generator on creation
     Memory() : random_generator(time(nullptr)) {
         InitAudioDevice();
-        beep = LoadSound("../assets/beep.wav");
+        beep = LoadSound("beep.wav");
     }
 
     ~Memory(){
