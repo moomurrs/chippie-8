@@ -21,18 +21,6 @@ public:
 
         }
 
-    // turn on all pixels
-    void render_all(Color color){
-        for(std::size_t i = 0; i < 32; i++){
-            for(std::size_t j = 0; j < 64; j++){
-                DrawRectangle(width_offset + pixel_width * j + (padding * j),
-                              height_offset + pixel_height * i + (padding * i),
-                              pixel_width, pixel_height,
-                              color);
-            }
-        }
-    }
-
     // render screen pixels, according to pixel buffer data
     void render(){
         //ClearBackground(DARKGRAY);
@@ -81,7 +69,6 @@ public:
         for (auto& row : pixel_buffer) {
             std::fill(row.begin(), row.end(), 0);
         }
-        render_all(background_color);
         /*
         DrawRectangle(width_offset,
                       height_offset,
