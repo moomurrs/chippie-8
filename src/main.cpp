@@ -64,8 +64,11 @@ int main() {
     int rom_text_y = status_text_y + 50;
     int rom_text_size = 25;
 
+    // roms/ sits next to resources/, which is the current working directory
+    const std::string roms_dir = (fs::current_path().parent_path() / "roms").string();
+
     GuiWindowFileDialogState fileDialogState =
-        InitGuiWindowFileDialog(GetWorkingDirectory());
+        InitGuiWindowFileDialog(roms_dir.c_str());
 
     bool exitWindow = false;
     // chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
