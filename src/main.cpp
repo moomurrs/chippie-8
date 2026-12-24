@@ -70,6 +70,9 @@ int main() {
     GuiWindowFileDialogState fileDialogState =
         InitGuiWindowFileDialog(roms_dir.c_str());
 
+    // list only .ch8 files (folders still show, so you can browse)
+    TextCopy(fileDialogState.filterExt, ".ch8");
+
     bool exitWindow = false;
     // chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
     // chippie.memory().ram(0x1FF) = 1; // force input
