@@ -1,168 +1,185 @@
-# Raylib-Quickstart
-A simple cross platform template for setting up a project with the bleeding edge raylib code.
-Works with C or C++.
+# Chippie-8
 
-# Basic Setup
-Download this repository to get started.
+A [CHIP-8](https://en.wikipedia.org/wiki/CHIP-8) emulator written in C++17 with [raylib](https://www.raylib.com/). It runs on Windows, Linux and macOS from one CMake project.
 
-You can download the zip file of the repository from the Green Code button on github. This is the simplest way to get the template to start from.
-Once you have downloaded the template, rename it to your project name.
+![Chippie-8 running Brix](resources/chippie.gif)
 
-or
+CHIP-8 is a small virtual machine from the 1970s, used to write games for early home computers. Chippie-8 reads a CHIP-8 program (a "ROM"), then fetches, decodes and runs its instructions one at a time.
 
-Clone the repository with git, form the url
+## Features
+
+- All the original CHIP-8 instructions except `0NNN`, which calls native machine code
+- 64×32 monochrome display, keypad input, delay and sound timers, and a beep
+- **Open ROM** file browser for loading any `.ch8` file
+- **Run / Halt** switch to pause the program
+- **Step Forward** to run one instruction at a time while halted, with the next opcode shown on screen
+- Unit tests for the emulator's memory, registers, stack, fonts and ROM loading
+
+## Controls
+
+The CHIP-8 keypad has 16 keys, mapped to the left side of a QWERTY keyboard:
+
 ```
-https://github.com/raylib-extras/raylib-quickstart.git
-```
+CHIP-8 keypad          Your keyboard
 
-If you are using a command line git client you can use the command below to download and rename the template in one step
-```
-git clone https://github.com/raylib-extras/raylib-quickstart.git [name-for-your-project-here]
-```
-
-# Naming projects
-* Replace the placeholder with your desired project name when running the git clone command above.
-* __Do not name your game project 'raylib', it will conflict with the raylib library.__
-* If you have used custom game name with __git clone__, there is no need to rename it again.
-
-
-## Supported Platforms
-Quickstart supports the main 3 desktop platforms:
-* Windows
-* Linux
-* MacOS
-
-# VSCode Users (all platforms)
-*Note* You must have a compiler toolchain installed in addition to vscode.
-
-1. Download the quickstart
-2. Rename the folder to your game name
-3. Open the folder in VSCode
-4. Run the build task ( CTRL+SHIFT+B or F5 )
-5. You are good to go
-
-# Windows Users
-There are two compiler toolchains available for windows, MinGW-W64 (a free compiler using GCC), and Microsoft Visual Studio
-## Using MinGW-W64
-* Rename the folder to your game name
-* Double click the `build-MinGW-W64.bat` file
-* CD into the folder in your terminal
-  * if you are using the W64devkit and have not added it to your system path environment variable, you must use the W64devkit.exe terminal, not CMD.exe
-  * If you want to use cmd.exe or any other terminal, please make sure that gcc/mingw-W64 is in your path environment variable.
-* run `make`
-* You are good to go
-
-### Note on MinGW-64 versions
-Make sure you have a modern version of MinGW-W64 (not mingw).
-The best place to get it is from the W64devkit from
-https://github.com/skeeto/w64devkit/releases
-
-or the version installed with the raylib installer
-
-#### If you have installed raylib from the installer
-Make sure you have added the path
-
-`C:\raylib\w64devkit\bin`
-
-To your path environment variable so that the compiler that came with raylib can be found.
-
-DO NOT INSTALL ANOTHER MinGW-W64 from another source such as msys2, you don't need it.
-
-## Microsoft Visual Studio
-* Rename the folder to your game name
-* Run `build-VisualStudio2022.bat`
-* double click the `.sln` file that is generated
-* develop your game
-* you are good to go
-
-# Linux Users
-* Rename the folder to your game name
-* CD into the build folder
-* run `./premake5 gmake`
-* CD back to the root
-* run `make`
-* you are good to go
-
-# MacOS Users
-* Rename the folder to your game name
-* CD into the build folder
-* run `./premake5.osx gmake`
-* CD back to the root
-* run `make`
-* you are good to go
-
-# Output files
-The built code will be in the bin dir
-
-# Working directories and the resources folder
-The example uses a utility function from `path_utils.h` that will find the resources dir and set it as the current working directory. This is very useful when starting out. If you wish to manage your own working directory you can simply remove the call to the function and the header.
-
-# Changing to C++
-Simply rename `src/main.c` to `src/main.cpp` and re-run the steps above and do a clean build.
-
-# Using your own code
-Simply remove `src/main.c` and replace it with your code, and re-run the steps above and do a clean build.
-
-# Building for other OpenGL targets
-If you need to build for a different OpenGL version than the default (OpenGL 3.3) you can specify an OpenGL version in your premake command line. Just modify the bat file or add the following to your command line
-
-## For OpenGL 1.1
-`--graphics=opengl11`
-
-## For OpenGL 2.1
-`--graphics=opengl21`
-
-## For OpenGL 4.3
-`--graphics=opengl43`
-
-## For OpenGLES 2.0
-`--graphics=opengles2`
-
-## For OpenGLES 3.0
-`--graphics=opengles3`
-
-# Adding External Libraries 
-
-Quickstart is intentionally minimal — it only includes what is required to compile and run a basic raylib project.  
-If you want to use extra libraries, you can add them to the `build/premake5.lua` file yourself using the links function.
-
-You can find the documentation for the links function here https://premake.github.io/docs/links/
-
-### Example: adding the required libraries for tinyfiledialogs on Windows
-tinyfiledialogs requires extra Windows system libraries.
-The premake file uses filters to define options that are platform specific
-https://premake.github.io/docs/Filters/
-
-Using the windows filter adds these libraries only to the windows build.
-```
-filter "system:windows"
-    links {
-        "Comdlg32",
-        "User32",
-        "Ole32",
-        "Shell32"
-    }
+1  2  3  C             1  2  3  4
+4  5  6  D             Q  W  E  R
+7  8  9  E             A  S  D  F
+A  0  B  F             Z  X  C  V
 ```
 
-### Cross-platform reminder
-If you add a library, make sure to add its required dependencies for all platforms you plan to support (Windows, Linux, MacOS).
-Different libraries will have different dependencies on different platforms.
+Press `Esc` to quit.
 
+The two included games use these keys:
 
-# License
-Copyright (c) 2020-2025 Jeffery Myers
+| Game | Move | Keys |
+| --- | --- | --- |
+| Brix (loads on startup) | Left / right | `Q` / `E` |
+| Pong (1 player) | Up / down | `1` / `Q` |
 
-This software is provided "as-is", without any express or implied warranty. In no event 
-will the authors be held liable for any damages arising from the use of this software.
+## Prerequisites
 
-Permission is granted to anyone to use this software for any purpose, including commercial 
-applications, and to alter it and redistribute it freely, subject to the following restrictions:
+All platforms need:
 
-  1. The origin of this software must not be misrepresented; you must not claim that you 
-  wrote the original software. If you use this software in a product, an acknowledgment 
-  in the product documentation would be appreciated but is not required.
+- A C++17 compiler
+- CMake 3.21 or newer
+- Git, to clone the repository
+- An internet connection for the first configure, which downloads raylib 6.2 and raygui 5.0
 
-  2. Altered source versions must be plainly marked as such, and must not be misrepresented
-  as being the original software.
+### Windows 11
 
-  3. This notice may not be removed or altered from any source distribution.
+Install [Visual Studio](https://visualstudio.microsoft.com/) 2022 or newer with the **Desktop development with C++** workload. It includes the compiler and CMake.
+
+Run the commands below in **Developer PowerShell for VS** (find it in the Start menu), where `cmake` and `ctest` are available.
+
+### Ubuntu 22.04 or newer
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install -y build-essential cmake git libasound2-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libwayland-dev libxkbcommon-dev
+```
+
+### macOS (Apple Silicon)
+
+Install Apple's command line tools:
+
+```bash
+xcode-select --install
+```
+
+Install CMake with [Homebrew](https://brew.sh):
+
+```bash
+brew install cmake
+```
+
+## Build
+
+These commands are the same on all three platforms.
+
+```bash
+git clone https://github.com/moomurrs/chippie-8.git
+```
+
+```bash
+cd chippie-8
+```
+
+```bash
+cmake --preset release
+```
+
+```bash
+cmake --build --preset release --parallel
+```
+
+The program is written to `out/bin/`, next to copies of the `resources` and `roms` folders it needs. To share a build, copy the whole `out/bin` folder.
+
+For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
+
+## Run
+
+Windows:
+
+```powershell
+.\out\bin\chippie-8.exe
+```
+
+Ubuntu and macOS:
+
+```bash
+./out/bin/chippie-8
+```
+
+## Test
+
+Build first, then run the tests (all platforms):
+
+```bash
+ctest --preset release
+```
+
+For a debug build:
+
+```bash
+ctest --preset debug
+```
+
+To see the test program's own output, run it from the `test` folder, where its ROMs are.
+
+Windows:
+
+```powershell
+cd test; ..\out\Release\chippie_test.exe; cd ..
+```
+
+Ubuntu and macOS:
+
+```bash
+(cd test && ../out/chippie_test)
+```
+
+The `test` folder also has ROMs that exercise specific instructions and behaviours. Load them with **Open ROM** to check them by eye.
+
+## How it works
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Interpreter | [`include/chippie.h`](include/chippie.h) | Fetches, decodes and runs each instruction |
+| Memory | [`include/memory.h`](include/memory.h) | 4 KB of RAM, 16 registers, the stack, built-in font and timers |
+| Display | [`include/display.h`](include/display.h) | 64×32 pixel buffer, drawn with raylib |
+| Input | [`include/input.h`](include/input.h) | Maps the keyboard to the CHIP-8 keypad |
+| Window and controls | [`src/main.cpp`](src/main.cpp) | Main loop and on-screen controls |
+
+Programs are loaded at address `0x200`, and the built-in font for the characters `0`–`F` sits at `0x050`.
+
+### Compatibility choices
+
+CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the following:
+
+| Instruction | Behaviour |
+| --- | --- |
+| `8XY1`, `8XY2`, `8XY3` | Reset `VF` to 0 |
+| `8XY6`, `8XYE` | Copy `VY` into `VX`, then shift |
+| `FX55`, `FX65` | Advance the index register `I` |
+| `BNNN` | Jump to `NNN` plus `V0` |
+| `DXYN` | Wrap the starting position, clip sprites at the screen edges |
+
+## Known limitations
+
+- SUPER-CHIP and XO-CHIP are not supported. An unsupported instruction can stall or close the emulator.
+- The emulator runs one instruction per screen frame, so game speed depends on your display's refresh rate.
+- The unit tests don't yet cover individual instructions.
+
+## Credits
+
+- [raylib](https://github.com/raysan5/raylib) and [raygui](https://github.com/raysan5/raygui) for graphics, audio, input and controls
+- [spdlog](https://github.com/gabime/spdlog) for logging
+- [doctest](https://github.com/doctest/doctest) for unit tests
+- [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) for the numbered test ROMs
+- [raylib-quickstart](https://github.com/raylib-extras/raylib-quickstart), which the project started from
+
+Made by Murun.
