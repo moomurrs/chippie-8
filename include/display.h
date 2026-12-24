@@ -1,6 +1,8 @@
 #include <raylib.h>
 #include <array>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <algorithm>
 #include <spdlog/spdlog.h>
 #include "timer.h"

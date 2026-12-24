@@ -2,6 +2,8 @@
 #include <spdlog/spdlog.h>
 #include <array>
 #include <map>
+#include <stdexcept>
+#include <string>
 #include <iostream>
 
 class Input{

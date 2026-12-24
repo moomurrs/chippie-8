@@ -9,6 +9,7 @@
 *.user
 *.userosscache
 *.sln.docstates
+.vscode
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -405,3 +406,6 @@ Makefile
 *.swp
 *.swo
 *.swn
+
+# CMake build output
+out/

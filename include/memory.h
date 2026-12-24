@@ -1,5 +1,8 @@
 #include <array>
 #include <cstdint>
+#include <ctime>
+#include <stdexcept>
+#include <string>
 #include <filesystem>
 #include <algorithm>
 #include <spdlog/spdlog.h>

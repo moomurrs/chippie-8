@@ -1,4 +1,4 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#define DOCTEST_CONFIG_IMPLEMENT
 #include "doctest.h"
 #include <fstream>
 #include <iostream>
@@ -6,6 +6,15 @@
 #include <string>
 #include <filesystem>
 #include "../include/chippie.h"
+
+// Loading a ROM draws to the screen, so raylib needs a window (kept hidden)
+int main(int argc, char** argv){
+    SetConfigFlags(FLAG_WINDOW_HIDDEN);
+    InitWindow(1, 1, "chippie-8 tests");
+    const int result = doctest::Context(argc, argv).run();
+    CloseWindow();
+    return result;
+}
 
 void print_char_hex(uint8_t decimal){
     std::cout << "byte: 0x" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << (0xFF & decimal) << std::dec << "\n";
@@ -37,8 +46,8 @@ TEST_CASE("memory ram test"){
     REQUIRE(chippie.memory().pc() == 0x200);
     REQUIRE(chippie.memory().sp() == 0);
     // verify timers are reset
-    REQUIRE(chippie.memory().delay_timer() == 255);
-    REQUIRE(chippie.memory().sound_timer() == 255);
+    REQUIRE(chippie.memory().delay_timer() == 0);
+    REQUIRE(chippie.memory().sound_timer() == 0);
 
     // verify pc sets properly
     chippie.memory().pc(5);

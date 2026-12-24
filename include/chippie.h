@@ -1,10 +1,13 @@
 #include <fstream>
 #include <filesystem>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <spdlog/spdlog.h>
 #include "memory.h"
 #include "display.h"
 #include "input.h"
+#include "timer.h"
 
 class Chippie {
 public:
