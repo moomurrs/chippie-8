@@ -9,7 +9,7 @@
 #include "resource_dir.h"
 
 extern "C" {
-    #include "../include/raygui.h"
+    #include "raygui.h"
     #include "gui_window_file_dialog.h"
 }
 

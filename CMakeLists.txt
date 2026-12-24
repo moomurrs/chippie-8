@@ -10,7 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # ---- Dependencies ----------------------------------------------------------
-# raylib is downloaded on the first configure. spdlog and raygui live in include/.
+# raylib and raygui are downloaded on the first configure. spdlog lives in include/.
 include(FetchContent)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(raylib
@@ -19,9 +19,20 @@ FetchContent_Declare(raylib
 )
 FetchContent_MakeAvailable(raylib)
 
+# raygui has no CMakeLists.txt, so this only downloads it
+FetchContent_Declare(raygui
+    URL https://github.com/raysan5/raygui/archive/refs/tags/5.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(raygui)
+
 # Settings shared by the emulator and the tests
 add_library(chippie_common INTERFACE)
-target_include_directories(chippie_common INTERFACE "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(chippie_common INTERFACE
+    "${PROJECT_SOURCE_DIR}/include"
+    "${raygui_SOURCE_DIR}/src"
+    "${raygui_SOURCE_DIR}/examples/custom_file_dialog"
+)
 target_link_libraries(chippie_common INTERFACE raylib)
 if(MSVC)
     target_compile_options(chippie_common INTERFACE /utf-8)
