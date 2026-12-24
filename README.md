@@ -144,6 +144,19 @@ Ubuntu and macOS:
 
 The `test` folder also has ROMs that exercise specific instructions and behaviours. Load them with **Open ROM** to check them by eye.
 
+## Development with VSCode
+
+To get VSCode linter to work:
+
+1. Install the C/C++ VSCode extension
+2. Install the CMake Tools VSCode extension
+
+Then create the CMake preset in VSCode:
+1. `Ctrl + Shift + P`
+2. CMake: Select Configure Preset
+    - Pick release
+
+
 ## How it works
 
 | Part | File | What it does |
