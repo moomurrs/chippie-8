@@ -10,7 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # ---- Dependencies ----------------------------------------------------------
-# raylib and raygui are downloaded on the first configure. spdlog lives in include/.
+# Everything here is downloaded on the first configure.
 include(FetchContent)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(raylib
@@ -26,6 +26,12 @@ FetchContent_Declare(raygui
 )
 FetchContent_MakeAvailable(raygui)
 
+FetchContent_Declare(spdlog
+    URL https://github.com/gabime/spdlog/archive/refs/tags/v1.17.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(spdlog)
+
 # Settings shared by the emulator and the tests
 add_library(chippie_common INTERFACE)
 target_include_directories(chippie_common INTERFACE
@@ -33,7 +39,7 @@ target_include_directories(chippie_common INTERFACE
     "${raygui_SOURCE_DIR}/src"
     "${raygui_SOURCE_DIR}/examples/custom_file_dialog"
 )
-target_link_libraries(chippie_common INTERFACE raylib)
+target_link_libraries(chippie_common INTERFACE raylib spdlog::spdlog)
 if(MSVC)
     target_compile_options(chippie_common INTERFACE /utf-8)
 endif()
@@ -71,8 +77,14 @@ add_dependencies(chippie-8 copy_assets)
 # ---- Tests -----------------------------------------------------------------
 include(CTest)
 if(BUILD_TESTING)
+    FetchContent_Declare(doctest
+        URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(doctest)
+
     add_executable(chippie_test test/chippie_test.cpp)
-    target_link_libraries(chippie_test PRIVATE chippie_common)
+    target_link_libraries(chippie_test PRIVATE chippie_common doctest::doctest)
     if(WIN32)
         # Keep windows.h from clashing with raylib names, as src/main.cpp does
         target_compile_definitions(chippie_test PRIVATE

@@ -44,7 +44,7 @@ All platforms need:
 - A C++17 compiler
 - CMake 3.21 or newer
 - Git, to clone the repository
-- An internet connection for the first configure, which downloads raylib 6.2 and raygui 5.0
+- An internet connection for the first configure, which downloads raylib 6.2, raygui 5.0, spdlog 1.17.0 and doctest 2.5.3
 
 ### Windows 11
 
