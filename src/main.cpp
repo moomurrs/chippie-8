@@ -1,22 +1,23 @@
 #if defined(_WIN32)
-    #define NOUSER      
-    #define NOGDI       
-    #define WIN32_LEAN_AND_MEAN
-    #define NOMINMAX
+#define NOUSER
+#define NOGDI
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #endif
 
 #include "raylib.h"
 #include "resource_dir.h"
 
 extern "C" {
-    #include "raygui.h"
-    #include "gui_window_file_dialog.h"
+#include "gui_window_file_dialog.h"
+#include "raygui.h"
 }
 
+#include <spdlog/spdlog.h>
+
+#include <filesystem>
 #include <iostream>
 #include <string>
-#include <spdlog/spdlog.h>
-#include <filesystem>
 namespace fs = std::filesystem;
 
 #include "../include/chippie.h"
@@ -65,7 +66,8 @@ int main() {
     int rom_text_size = 25;
 
     // roms/ sits next to resources/, which is the current working directory
-    const std::string roms_dir = (fs::current_path().parent_path() / "roms").string();
+    const std::string roms_dir =
+        (fs::current_path().parent_path() / "roms").string();
 
     GuiWindowFileDialogState fileDialogState =
         InitGuiWindowFileDialog(roms_dir.c_str());
@@ -91,8 +93,10 @@ int main() {
             if (IsFileExtension(fileDialogState.fileNameText, ".ch8")) {
                 // grab rom's fully-qualified path + name, using the
                 // platform-specific path separator
-                fs::path fullPath = fs::path(fileDialogState.dirPathText) / fileDialogState.fileNameText;
-                file_qualified_path = TextFormat("%s", fullPath.string().c_str());
+                fs::path fullPath = fs::path(fileDialogState.dirPathText) /
+                                    fileDialogState.fileNameText;
+                file_qualified_path =
+                    TextFormat("%s", fullPath.string().c_str());
                 // load rom into ram
                 chippie.load_rom_to_ram(file_qualified_path.c_str());
                 rom_text = fileDialogState.fileNameText;
@@ -109,8 +113,8 @@ int main() {
         GuiSetState(STATE_NORMAL);  // always draw toggle
         // get current state of toggle
         GuiToggleSlider(
-            { (float)chippie.display().left_pixel(20),
-             (float)chippie.display().bottom_pixel(10), 90.0f, 30.0f },
+            {(float)chippie.display().left_pixel(20),
+             (float)chippie.display().bottom_pixel(10), 90.0f, 30.0f},
             "RUN;HALT", &halt_program);
 
         // execute opcode if toggle slider is ON
@@ -118,7 +122,8 @@ int main() {
             // resume program normally
             // draw disable step button
             GuiSetState(STATE_DISABLED);
-            GuiButton({ (float)step_x, (float)step_y, (float)step_width, 30.0f }, "Step Forward");
+            GuiButton({(float)step_x, (float)step_y, (float)step_width, 30.0f},
+                      "Step Forward");
 
             // execute instruction
             chippie.decode_execute_opcode();
@@ -135,8 +140,9 @@ int main() {
             // enable step-forward
             GuiSetState(STATE_NORMAL);
             // get current state of button
-            step_forward = GuiButton({ (float)step_x, (float)step_y, (float)step_width, 30.0f }, "Step Forward");
-
+            step_forward = GuiButton(
+                {(float)step_x, (float)step_y, (float)step_width, 30.0f},
+                "Step Forward");
 
             DrawText(
                 TextFormat("next opcode: 0x%04x", chippie.get_instruction()),
@@ -165,7 +171,9 @@ int main() {
         // raygui: controls drawing
         //----------------------------------------------------------------------------------
         if (fileDialogState.windowActive) GuiLock();
-        if (GuiButton({ 20.0f, 20.0f, 140.0f, 30.0f }, GuiIconText(ICON_FILE_OPEN, "Open ROM"))) fileDialogState.windowActive = true;
+        if (GuiButton({20.0f, 20.0f, 140.0f, 30.0f},
+                      GuiIconText(ICON_FILE_OPEN, "Open ROM")))
+            fileDialogState.windowActive = true;
         GuiUnlock();
         // GUI: Dialog Window
         //--------------------------------------------------------------------------------

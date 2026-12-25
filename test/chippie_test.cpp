@@ -1,17 +1,20 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#include <doctest/doctest.h>
-#include <fstream>
-#include <iostream>
-#include <iomanip>
-#include <string>
-#include <filesystem>
 #include "../include/chippie.h"
 
-void print_char_hex(uint8_t decimal){
-    std::cout << "byte: 0x" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << (0xFF & decimal) << std::dec << "\n";
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <string>
+
+void print_char_hex(uint8_t decimal) {
+    std::cout << "byte: 0x" << std::setw(2) << std::setfill('0') << std::hex
+              << std::uppercase << (0xFF & decimal) << std::dec << "\n";
 }
 
-TEST_CASE("memory ram test"){
+TEST_CASE("memory ram test") {
     Chippie chippie{};
     // make sure a non-existant file throws error
     REQUIRE_THROWS_AS(chippie.load_rom_to_ram("./dummy-test"),
@@ -87,25 +90,17 @@ TEST_CASE("memory ram test"){
 
     REQUIRE_THROWS(chippie.memory().i_reg(-1));
     REQUIRE_THROWS(chippie.memory().i_reg(4096));
-
-
 }
 
-TEST_CASE("font Test"){
+TEST_CASE("font Test") {
     Chippie chippie{};
 
     // probe a couple font data
-    REQUIRE(chippie.memory().font_byte(0) == 0xF0); // first font byte
-    REQUIRE(chippie.memory().font_byte(79) == 0x80); // last font byte
+    REQUIRE(chippie.memory().font_byte(0) == 0xF0);   // first font byte
+    REQUIRE(chippie.memory().font_byte(79) == 0x80);  // last font byte
 
     REQUIRE_THROWS(chippie.memory().font_byte(-1));
     REQUIRE_THROWS(chippie.memory().font_byte(80));
-
 }
 
-TEST_CASE("Corax test"){
-    Chippie chippie{};
-
-
-
-}
+TEST_CASE("Corax test") { Chippie chippie{}; }
