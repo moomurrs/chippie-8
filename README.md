@@ -10,6 +10,7 @@ CHIP-8 is a small virtual machine from the 1970s, used to write games for early 
 
 - All the original CHIP-8 instructions except `0NNN`, which calls native machine code
 - 64×32 monochrome display, keypad input, delay and sound timers, and a beep
+- Chippie-8 runs at 600 Hz. The delay and sound timers count down at 60 Hz. Neither depends on your display's refresh rate.
 - **Open ROM** file browser for loading any `.ch8` file
 - **Run / Halt** switch to pause the program
 - **Step Forward** to run one instruction at a time while halted, with the next opcode shown on screen
@@ -184,7 +185,6 @@ CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the
 ## Known limitations
 
 - SUPER-CHIP and XO-CHIP are not supported. An unsupported instruction can stall or close the emulator.
-- The emulator runs one instruction per screen frame, so game speed depends on your display's refresh rate.
 - The unit tests don't yet cover individual instructions.
 
 ## Credits

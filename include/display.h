@@ -3,11 +3,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdint>
 #include <stdexcept>
 #include <string>
-
-#include "timer.h"
 
 class Display {
    public:

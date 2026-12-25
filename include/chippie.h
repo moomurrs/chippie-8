@@ -9,34 +9,23 @@
 #include "display.h"
 #include "input.h"
 #include "memory.h"
-#include "timer.h"
 
 class Chippie {
    public:
     Chippie() { spdlog::info("chip8: initializing..."); }
 
     void tick() {
-        // halt until cycle timer is done
-        while (!cycle_timer.is_timer_done());
-        cycle_timer.reset_timer();
-
-        // update delay + sound timers at 60Hz
-        if (timer_60Hz.is_timer_done()) {
-            uint8_t previous_delay = _memory.delay_timer();
-            uint8_t previous_sound = _memory.sound_timer();
-            // decrement delay on each tick
-            if (previous_delay > 0) {
-                _memory.delay_timer(previous_delay - 1);
-            }
-            // decrement sound on each tick
-            if (previous_sound > 0) {
-                _memory.sound_timer(previous_sound - 1);
-                // play sound
-                _memory.play_sound();
-            }
-
-            // reset timer
-            timer_60Hz.reset_timer();
+        uint8_t previous_delay = _memory.delay_timer();
+        uint8_t previous_sound = _memory.sound_timer();
+        // decrement delay on each tick
+        if (previous_delay > 0) {
+            _memory.delay_timer(previous_delay - 1);
+        }
+        // decrement sound on each tick
+        if (previous_sound > 0) {
+            _memory.sound_timer(previous_sound - 1);
+            // play sound
+            _memory.play_sound();
         }
     }
 
@@ -696,6 +685,4 @@ class Chippie {
     uint16_t instruction_set;
     uint8_t first_half;
     uint8_t second_half;
-    Timer timer_60Hz{60.0};
-    Timer cycle_timer{500.0};
 };

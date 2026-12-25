@@ -33,8 +33,8 @@ int main() {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
     spdlog::set_level(spdlog::level::critical);
 
-    // Utility function from resource_dir.h to find the resources folder and set
-    // it as the current working directory so we can load from it
+    // Utility function from resource_dir.h to find the resources folder and
+    // set it as the current working directory so we can load from it
     SearchAndSetResourceDir("resources");
 
     // name and fully-qualified path of rom file
@@ -84,6 +84,11 @@ int main() {
 
     std::string status = "RUNNING";
 
+    // timer/frequency variables
+    const double timerTick = 1.0 / 60.0;  // 60Hz heartbeat
+    const double maxAccumDelta = 0.1;  // 100ms is max delta accumulated frame
+    double accumDelta = 0;
+
     // game loop
     while (!WindowShouldClose()) {
         exitWindow = WindowShouldClose();
@@ -125,16 +130,36 @@ int main() {
             GuiButton({(float)step_x, (float)step_y, (float)step_width, 30.0f},
                       "Step Forward");
 
-            // execute instruction
-            chippie.decode_execute_opcode();
-            // update clocks
-            chippie.tick();
+            double deltaTime = GetFrameTime();
+            accumDelta += deltaTime;
+
+            // clamp accumDelta
+            if (accumDelta >= 0.1) {
+                accumDelta = maxAccumDelta;
+            }
+
+            // if the frame times build up enough to be over  16.6ms (1/60
+            // seconds, aka 1 tick) then reduce it by 1 tick (16.6ms),
+            // increase tickCount tickCount is now at an average 60Hz
+            // increasing
+            while (accumDelta >= timerTick) {
+                accumDelta -= timerTick;
+                // tickCount++;
+
+                for (size_t i = 0; i < 10; i++) {
+                    // execute instruction
+                    chippie.fetch();
+                    chippie.decode_execute_opcode();
+                }
+
+                // update clocks
+                chippie.tick();
+            }
             DrawText("next opcode: 0x----", op_text_x, op_text_y, op_text_size,
                      GRAY);
             status = "RUNNING";
             // DrawText(TextFormat("Status : %s", status.c_str()),
             // status_text_x, status_text_y, status_text_size, GREEN);
-
         } else {
             // program halted
             // enable step-forward
