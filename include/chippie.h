@@ -638,10 +638,6 @@ class Chippie {
 
     void load_rom_to_ram(const char* file_path) {
         spdlog::info("Loading into ram from rom.");
-        // clear pixel buffer
-        _display.clear();
-        // zero out registers for fresh start
-        _memory.erase_memory(false);  // false since it'll be overwritten anyway
         // load rom in binary
         std::ifstream rom{file_path, std::ios::binary};
         if (!rom.is_open()) {
@@ -652,10 +648,24 @@ class Chippie {
         }
         // file opened successfully
         rom.exceptions(std::ifstream::badbit);  // fail stream on error
-        // get rom size
-        const size_t rom_size = std::filesystem::file_size(file_path);
+        // get rom size, and reject it before touching the machine state
+        const auto rom_size = std::filesystem::file_size(file_path);
+        if (rom_size < Memory::MIN_ROM_SIZE ||
+            rom_size > Memory::MAX_ROM_SIZE) {
+            std::string err{"ERROR: ROM size must be " +
+                            std::to_string(Memory::MIN_ROM_SIZE) + " to " +
+                            std::to_string(Memory::MAX_ROM_SIZE) +
+                            " bytes, got " + std::to_string(rom_size)};
+            spdlog::error(err);
+            throw std::runtime_error{err};
+        }
+        // clear pixel buffer
+        _display.clear();
+        // zero out registers for fresh start
+        _memory.erase_memory(false);  // false since it'll be overwritten anyway
         // copy to into chippie ram
-        rom.read((char*)_memory.get_ram_rom_start_location(), rom_size);
+        rom.read(reinterpret_cast<char*>(_memory.get_ram_rom_start_location()),
+                 static_cast<std::streamsize>(rom_size));
         // close rom file
         rom.close();
     }

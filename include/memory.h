@@ -12,6 +12,12 @@
 
 class Memory {
    public:
+    static constexpr size_t RAM_SIZE = 4096;
+    static constexpr size_t ROM_START = 0x200;
+    /* a ROM holds at least one 2-byte opcode and must fit in RAM */
+    static constexpr size_t MIN_ROM_SIZE = 2;
+    static constexpr size_t MAX_ROM_SIZE = RAM_SIZE - ROM_START;  // 3584
+
     /* get byte value from rom with offset */
     const uint8_t* _get_rom_offset(uint32_t offset) {
         return &ram_memory[512 + offset];
@@ -19,7 +25,7 @@ class Memory {
 
     /* return the start address of where rom begins
      * which is 0x200 (or item index 512) */
-    const uint8_t* get_ram_rom_start_location() { return &ram_memory[512]; }
+    uint8_t* get_ram_rom_start_location() { return &ram_memory[ROM_START]; }
 
     const uint8_t* ram_offset(uint32_t offset) { return &ram_memory[offset]; }
 
