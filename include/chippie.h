@@ -15,6 +15,21 @@ class Chippie {
    public:
     Chippie() { spdlog::info("chip8: initializing..."); }
 
+    /* Enum states and controls for Chippie */
+    enum class State { RUNNING = 0, HALTED, ERROR };
+
+    void set_halted(bool halted) {
+        if (this->_status != State::ERROR) {
+            // only set to halted status from a running state
+            this->_status =
+                halted ? Chippie::State::HALTED : Chippie::State::RUNNING;
+        }
+    }
+
+    void set_running() { this->_status = Chippie::State::RUNNING; }
+
+    Chippie::State status() const { return this->_status; };
+
     void tick() {
         uint8_t previous_delay = _memory.delay_timer();
         uint8_t previous_sound = _memory.sound_timer();
@@ -31,7 +46,7 @@ class Chippie {
     }
 
     void fetch() {
-        if (_broken) {
+        if (this->status() == Chippie::State::ERROR) {
             // detected weird/broken ROM address, do not execute
             return;
         }
@@ -47,7 +62,7 @@ class Chippie {
         } catch (const std::exception& e) {
             spdlog::error("Broken ROM at pc 0x{:x}, halting: {}", _memory.pc(),
                           e.what());
-            _broken = true;
+            this->_status = Chippie::State::ERROR;
         }
     }
 
@@ -55,7 +70,7 @@ class Chippie {
         // spdlog::info("-----------------------------");
         // spdlog::info("first: 0x{:x}, second: 0x{:x}", first, second);
 
-        if (_broken) {
+        if (this->status() == Chippie::State::ERROR) {
             // detected weird/broken ROM address, do not execute
             return;
         }
@@ -660,13 +675,13 @@ class Chippie {
             }
         } catch (const std::exception& e) {
             spdlog::critical("Broken ROM: halting: {}", e.what());
-            _broken = true;
+            this->_status = Chippie::State::ERROR;
         }
     }
 
     void load_rom_to_ram(const char* file_path) {
         spdlog::info("Loading into ram from rom.");
-        this->_broken = false;  // fresh load, clean status
+        this->_status = Chippie::State::RUNNING;  // fresh load, clean status
         // load rom in binary
         std::ifstream rom{file_path, std::ios::binary};
         if (!rom.is_open()) {
@@ -721,5 +736,10 @@ class Chippie {
     uint16_t instruction_set;
     uint8_t first_half;
     uint8_t second_half;
-    bool _broken = false;  // sanity check ROM addresses
+    State _status = Chippie::State::RUNNING;  // Chippie core status
+
+    void set_error() {
+        // only Chippie can internally set error
+        this->_status = Chippie::State::ERROR;
+    }
 };

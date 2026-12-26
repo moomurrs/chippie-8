@@ -121,6 +121,7 @@ int main() {
             {(float)chippie.display().left_pixel(20),
              (float)chippie.display().bottom_pixel(10), 90.0f, 30.0f},
             "RUN;HALT", &halt_program);
+        chippie.set_halted(true);
 
         // execute opcode if toggle slider is ON
         if (!halt_program) {
