@@ -178,11 +178,15 @@ int main() {
             while (accumDelta >= timerTick) {
                 accumDelta -= timerTick;
                 // tickCount++;
-
                 for (size_t i = 0; i < 10; i++) {
                     // execute instruction
                     chippie.fetch();
                     chippie.decode_execute_opcode();
+                    // display wait at 60Hz (original Chip-8)
+                    if ((chippie.get_instruction() & 0xF000) == 0xD000) {
+                        // display instructions must lock to 60Hz
+                        break;
+                    }
                 }
 
                 // update clocks
