@@ -509,7 +509,7 @@ class Chippie {
                 const uint16_t start = _memory.i_reg();
 
                 if (nn == 0x65) {
-                    spdlog::info("0xFX 65");
+                    spdlog::info("0xFX65");
                     // copy contiguous ram starting at i to registers [0, x]
 
                     for (size_t i = 0; i <= x; i++) {
@@ -518,12 +518,13 @@ class Chippie {
                         //_memory.i_reg(start + i);
                     }
                     // TODO: make this quark optional
-                    _memory.i_reg(start + 1 + x);
+                    _memory.i_reg((start + 1 + x) &
+                                  0x0FFF);  // don't go past 4095
 
                 } else if (nn == 0x55) {
-                    spdlog::info("0xFX 55");
-                    // copy register values [0, x] to ram contiguous, starting
-                    // at i
+                    spdlog::info("0xFX55");
+                    // copy register values [0, x] to ram contiguous
+                    // starting at i
 
                     for (size_t i = 0; i <= x; i++) {
                         uint8_t& location = _memory.ram(start + i);
@@ -531,11 +532,12 @@ class Chippie {
                         //_memory.i_reg(start + i);
                     }
                     // TODO: make this quark optional
-                    _memory.i_reg(start + 1 + x);
+                    _memory.i_reg((start + 1 + x) &
+                                  0x0FFF);  // don't go past 4095
 
                 } else if (nn == 0x33) {
                     // binary to decimal conversion
-                    spdlog::info("0xFX 33");
+                    spdlog::info("0xFX33");
                     const uint8_t vx = _memory.v_reg(x);
 
                     // get digit of vx
@@ -550,7 +552,7 @@ class Chippie {
 
                 } else if (nn == 0x29) {
                     // load font
-                    spdlog::info("0xFX 29");
+                    spdlog::info("0xFX29");
 
                     const uint8_t font_offset = _memory.v_reg(x);
                     const uint16_t font_location = 0x050 + (font_offset * 5);
@@ -563,7 +565,7 @@ class Chippie {
                     _memory.i_reg(font_location);
 
                 } else if (nn == 0x1E) {
-                    spdlog::info("0xFX 1E");
+                    spdlog::info("0xFX1E");
 
                     const uint8_t vx = _memory.v_reg(x);
                     const uint16_t i = _memory.i_reg();
@@ -582,19 +584,19 @@ class Chippie {
 
                 } else if (nn == 0x07) {
                     // set vx to delay timer value
-                    spdlog::info("0xFX 07");
+                    spdlog::info("0xFX07");
                     const uint8_t dt = _memory.delay_timer();
                     _memory.v_reg(x, dt);
 
                 } else if (nn == 0x15) {
                     // set delay timer to vx
-                    spdlog::info("0xFX 15");
+                    spdlog::info("0xFX15");
                     // vx reg value
                     const uint8_t vx = _memory.v_reg(x);
                     _memory.delay_timer(vx);
 
                 } else if (nn == 0x18) {
-                    spdlog::info("0xFX 18");
+                    spdlog::info("0xFX18");
 
                     // vx reg value
                     const uint8_t vx = _memory.v_reg(x);
