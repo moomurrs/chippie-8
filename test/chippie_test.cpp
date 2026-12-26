@@ -22,14 +22,11 @@ TEST_CASE("memory ram test") {
     chippie.load_rom_to_ram("./1-chip8-logo.ch8");
 
     // check if the 2nd byte in ram matches rom hex 0XE0
-    const uint8_t* byte{};
-    byte = chippie.memory()._get_rom_offset(1);
-
-    REQUIRE(*byte == 0xE0);
+    // check if the 2nd byte in ram matches rom hex 0XE0
+    REQUIRE(chippie.memory().ram(Memory::ROM_START + 1) == 0xE0);
 
     // check if the last byte in ram matches last rom byte
-    byte = chippie.memory()._get_rom_offset(259);
-    REQUIRE(*byte == 0x70);
+    REQUIRE(chippie.memory().ram(Memory::ROM_START + 259) == 0x70);
 
     // manually erase all memory
     chippie.memory().erase_memory(true);

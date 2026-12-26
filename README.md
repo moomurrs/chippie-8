@@ -97,6 +97,11 @@ cmake --preset release
 cmake --build --preset release --parallel
 ```
 
+For rebuilding from scratch to avoid stale binaries:
+```bash
+cmake --build out --config Release --clean-first
+```
+
 The program is written to `out/bin/`, next to copies of the `resources` and `roms` folders it needs. To share a build, copy the whole `out/bin` folder.
 
 For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
@@ -127,6 +132,11 @@ For a debug build:
 
 ```bash
 ctest --preset debug
+```
+
+Build the binary first, then (re)run tests (to prevent stale tests from showing up)
+```bash
+cmake --build out --config Release --parallel; if ($?) { ctest --test-dir out -C Release --output-on-failure }
 ```
 
 To see the test program's own output, run it from the `test` folder, where its ROMs are.

@@ -18,16 +18,9 @@ class Memory {
     static constexpr size_t MIN_ROM_SIZE = 2;
     static constexpr size_t MAX_ROM_SIZE = RAM_SIZE - ROM_START;  // 3584
 
-    /* get byte value from rom with offset */
-    const uint8_t* _get_rom_offset(uint32_t offset) {
-        return &ram_memory[512 + offset];
-    }
-
     /* return the start address of where rom begins
      * which is 0x200 (or item index 512) */
     uint8_t* get_ram_rom_start_location() { return &ram_memory[ROM_START]; }
-
-    const uint8_t* ram_offset(uint32_t offset) { return &ram_memory[offset]; }
 
     /* zero out all registers
        ram erased only if flagged  */
@@ -404,4 +397,12 @@ class Memory {
     std::mt19937 random_generator;
 
     Sound beep;
+
+    /* get byte value from rom with offset (for testing) */
+    const uint8_t* _get_rom_offset(uint32_t offset) {
+        return &ram_memory[512 + offset];
+    }
+
+    // for testing
+    const uint8_t* ram_offset(uint32_t offset) { return &ram_memory[offset]; }
 };
