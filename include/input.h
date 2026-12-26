@@ -33,7 +33,7 @@ class Input {
     // return the status of the supplied keypad
     // used by EX?? input instructions
     bool is_pressing(Keys key) {
-        if ((int)key < 0 || (int)key > 16) {
+        if (key >= Keys::NONE) {
             std::string err{
                 "ERROR: key enum out of range (are you using key raylib "
                 "values?)"};
