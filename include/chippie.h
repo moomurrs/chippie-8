@@ -696,7 +696,10 @@ class Chippie {
 
     void load_rom_to_ram(const char* file_path) {
         spdlog::info("Loading into ram from rom.");
-        this->_status = Chippie::State::RUNNING;  // fresh load, clean status
+        if (this->_status == Chippie::State::ERROR) {
+            // clear out error if running loading new rom
+            this->_status = Chippie::State::RUNNING;
+        }
         // load rom in binary
         std::ifstream rom{file_path, std::ios::binary};
         if (!rom.is_open()) {
