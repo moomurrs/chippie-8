@@ -52,23 +52,6 @@ TEST_CASE("loading a smaller ROM leaves nothing from the previous one") {
     std::filesystem::remove(small);
 }
 
-TEST_CASE("Chippie objects share one audio device") {
-    {
-        Chippie first{};
-        if (!IsAudioDeviceReady()) {
-            MESSAGE("no audio device on this machine, skipping");
-            return;
-        }
-        {
-            Chippie second{};
-        }
-        // destroying one must not take audio away from the other
-        REQUIRE(IsAudioDeviceReady());
-    }
-    // the last one to go closes the device
-    REQUIRE_FALSE(IsAudioDeviceReady());
-}
-
 TEST_CASE("memory ram test") {
     Chippie chippie{};
     // make sure a non-existant file throws error

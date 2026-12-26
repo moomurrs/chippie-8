@@ -14,6 +14,7 @@
 #include "display.h"
 #include "input.h"
 #include "memory.h"
+#include "single_instance.h"
 
 class Chippie {
    public:
@@ -757,6 +758,9 @@ class Chippie {
    private:
     static constexpr std::size_t SPRITE_WIDTH = 8;  // pixels per sprite row
 
+    // Members are built in order, so a second Chippie throws
+    // before its Beeper can re-open the audio device.
+    SingleInstance _single_instance{};   // must be first
     Display _display{1.0f, BLACK, RED};  // graphics helpers
     Memory _memory{};                    // internal chip8 memory
     Beeper _beeper{};
