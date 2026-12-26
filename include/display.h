@@ -35,16 +35,13 @@ class Display {
         }
     }
 
+    // for testing
     void render_pixel(int x, int y, bool is_on) {
-        if (x < 0 || x > 64) {
-            std::string err{"ERROR: pixel x out of range "};
-            spdlog::error(err);
-            throw std::runtime_error{err};
+        if (x < 0 || x >= 64) {
+            throw std::runtime_error{"Pixel x out of range."};
         }
-        if (y < 0 || y > 32) {
-            std::string err{"ERROR: pixel y out of range "};
-            spdlog::error(err);
-            throw std::runtime_error{err};
+        if (y < 0 || y >= 32) {
+            throw std::runtime_error{"Pixel y out of range."};
         }
 
         Color color = is_on ? pixel_color : background_color;

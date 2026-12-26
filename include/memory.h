@@ -56,10 +56,8 @@ class Memory {
 
     void pc(int32_t new_pc) {
         if (new_pc < 0 || new_pc > 65535) {
-            std::string err{"ERROR: new pc outside range "};
-            spdlog::critical(err + ": {:d}", new_pc);
-            throw std::runtime_error{err};
-            return;
+            throw std::runtime_error{
+                fmt::format("New pc outside range {:d}.", new_pc)};
         }
         // spdlog::info("SETTING: old pc: {:d}, new pc: {:d}", program_counter,
         // new_pc);
@@ -70,10 +68,8 @@ class Memory {
 
     void i_reg(int32_t ireg) {
         if (ireg < 0 || ireg > 4095) {
-            std::string err{"ERROR: new index reg outside range "};
-            spdlog::critical(err + ": {:d}", ireg);
-            throw std::runtime_error{err};
-            return;
+            throw std::runtime_error{
+                fmt::format("New index reg outside range {:d}.", ireg)};
         }
         // spdlog::info("SETTING: old i: {:d}, new i: {:d}", index_register,
         // ireg);
@@ -84,9 +80,8 @@ class Memory {
 
     void sp(int16_t new_sp) {
         if (new_sp < 0 || new_sp > 255) {
-            std::string err{"ERROR: new sp outside range "};
-            spdlog::critical(err + ": {:d}", new_sp);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("New sp outside range {:d}.", new_sp)};
         }
         spdlog::info("\told sp: {:d}, new sp: {:d}", stack_pointer, new_sp);
         stack_pointer = new_sp;
@@ -96,9 +91,8 @@ class Memory {
 
     void delay_timer(int new_time) {
         if (new_time < 0 || new_time > 255) {
-            std::string err{"ERROR: new delay timer outside range "};
-            spdlog::critical(err + ": {:d}", new_time);
-            throw std::runtime_error{err};
+            throw std::runtime_error{fmt::format(
+                "New delay timer outside range {:d}.", new_time)};
         }
         delay_timer_count = new_time;
     }
@@ -107,9 +101,8 @@ class Memory {
 
     void sound_timer(int new_time) {
         if (new_time < 0 || new_time > 255) {
-            std::string err{"ERROR: new sound timer outside range "};
-            spdlog::critical(err + ": {:d}", new_time);
-            throw std::runtime_error{err};
+            throw std::runtime_error{fmt::format(
+                "New sound timer outside range {:d}.", new_time)};
         }
 
         if (new_time > 0) {
@@ -142,47 +135,41 @@ class Memory {
     }
 
     const uint8_t& v_reg(int32_t index) {
-        if (index < 0 || index > 16) {
-            std::string err{"ERROR: bad vregister get index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+        if (index < 0 || index >= 16) {
+            throw std::runtime_error{
+                fmt::format("Bad vregister get index {:d}.", index)};
         }
         return vregisters.at(index);
     }
 
     void v_reg(int32_t index, int32_t value) {
-        if (index < 0 || index > 16) {
-            std::string err{"ERROR: bad vregister get index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+        if (index < 0 || index >= 16) {
+            throw std::runtime_error{
+                fmt::format("Bad vregister set index {:d}.", index)};
         }
         if (value < 0 || value > 255) {
-            std::string err{"ERROR: bad vregister set value "};
-            spdlog::critical(err + "{:d}", value);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad vregister set value {:d}.", value)};
         }
         vregisters.at(index) = value;
     }
 
     const uint16_t& stack_layer(int32_t index) {
         if (index < 0 || index >= 16) {
-            std::string err{"ERROR: bad stack depth index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad stack depth index {:d}.", index)};
         }
         return stack.at(index);
     }
 
     void stack_layer(int32_t index, int32_t value) {
         if (index < 0 || index >= 16) {
-            std::string err{"ERROR: bad stack depth index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad stack depth index {:d}.", index)};
         }
         if (value < 0 || value > 65535) {
-            std::string err{"ERROR: bad stack set value "};
-            spdlog::critical(err + "{:d}", value);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad stack set value {:d}. ", value)};
         }
         stack.at(index) = value;
     }
@@ -191,9 +178,8 @@ class Memory {
 
     uint8_t& ram(int32_t index) {
         if (index < 0 || index > 4095) {
-            std::string err{"ERROR: bad ram get index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad ram get index {:d}.", index)};
         }
         return ram_memory.at(index);
     }
@@ -201,9 +187,8 @@ class Memory {
     uint8_t& font_byte(int32_t index) {
         uint16_t font_start = 0x050;
         if (index < 0 || index > 79) {
-            std::string err{"ERROR: bad font get index "};
-            spdlog::critical(err + "{:d}", index);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Bad font get index {:d}.", index)};
         }
         return ram(font_start + index);
     }

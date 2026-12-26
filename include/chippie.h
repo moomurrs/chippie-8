@@ -75,7 +75,7 @@ class Chippie {
                          second_half);
             instruction_set = (first_half << 8) | second_half;
         } catch (const std::exception& e) {
-            report(fmt::format("Broken ROM at 0x{:03x}: {}", _memory.pc(),
+            report(fmt::format("Broken ROM at 0x{:03x}: {}.", _memory.pc(),
                                e.what()));
         }
     }
@@ -126,7 +126,7 @@ class Chippie {
                     for (size_t i = 0; i < n_rows; i++) {
                         // clip sprite height if too long
                         if ((y_pos_corner + i) > 31) {
-                            // spdlog::critical("too long! y start: {:d}, i:
+                            // spdlog::warn("too long! y start: {:d}, i:
                             // {:d}", y_pos_corner, i);
                             break;
                         }
@@ -138,7 +138,7 @@ class Chippie {
                         for (size_t j = 0; j < 8; j++) {
                             // clip sprite width if too wide
                             if ((x_pos_corner + j) > 63) {
-                                // spdlog::critical("too wide! x start: {:d}, j:
+                                // spdlog::warn("too wide! x start: {:d}, j:
                                 // {:d}", x_pos_corner, j);
                                 break;
                             }
@@ -276,7 +276,7 @@ class Chippie {
 
                     } else {
                         throw std::runtime_error{fmt::format(
-                            "0x00?? bad lower bytes: 0x{:x}, rest: 0x{:x}",
+                            "0x00?? bad lower bytes: 0x{:x}, rest: 0x{:x}.",
                             opcode, opcode & nn_mask)};
                     }
                     break;
@@ -480,7 +480,7 @@ class Chippie {
                         _memory.v_reg(0xF, last_bit);
 
                     } else {
-                        throw std::runtime_error{"bad 0x8XY? derivative"};
+                        throw std::runtime_error{"Bad 0x8XY? derivative."};
                     }
 
                     _memory.move_pc();
@@ -546,7 +546,7 @@ class Chippie {
 
                     } else {
                         throw std::runtime_error{
-                            "ERROR: bad 0xEX?? instruction"};
+                            "Bad 0xEX?? instruction."};
                     }
 
                     _memory.move_pc();
@@ -608,7 +608,7 @@ class Chippie {
                         const uint16_t font_location =
                             0x050 + (font_offset * 5);
 
-                        /*spdlog::critical("index: {:d}, font: {:d}, timer:
+                        /*spdlog::warn("index: {:d}, font: {:d}, timer:
                            {:d}", font_offset, font_location,
                                          _memory.delay_timer());*/
 
@@ -676,7 +676,7 @@ class Chippie {
 
                     } else {
                         throw std::runtime_error{
-                            "ERROR: bad 0xF??? instruction"};
+                            "Bad 0xF??? instruction."};
                     }
 
                     _memory.move_pc();
@@ -688,7 +688,7 @@ class Chippie {
                         "Bad instruction during decode/execute!"};
             }
         } catch (const std::exception& e) {
-            report(fmt::format("Broken ROM at 0x{:03x}, opcode 0x{:04x}: {}",
+            report(fmt::format("Broken ROM at 0x{:03x}, opcode 0x{:04x}: {}.",
                                _memory.pc(), instruction_set, e.what()));
         }
     }
@@ -718,7 +718,7 @@ class Chippie {
         std::ifstream rom{file_path, std::ios::binary};
         if (!rom.is_open()) {
             // error
-            throw std::runtime_error{"ERROR: failed to open file"};
+            throw std::runtime_error{"Failed to open file."};
         }
         // file opened successfully
         rom.exceptions(std::ifstream::badbit);  // fail stream on error
@@ -726,11 +726,9 @@ class Chippie {
         const auto rom_size = std::filesystem::file_size(file_path);
         if (rom_size < Memory::MIN_ROM_SIZE ||
             rom_size > Memory::MAX_ROM_SIZE) {
-            throw std::runtime_error{
-                fmt::format("ERROR: ROM size must be " +
-                            std::to_string(Memory::MIN_ROM_SIZE) + " to " +
-                            std::to_string(Memory::MAX_ROM_SIZE) +
-                            " bytes, got " + std::to_string(rom_size))};
+            throw std::runtime_error{fmt::format(
+                "ROM size must be {} to {} bytes, got {}.",
+                Memory::MIN_ROM_SIZE, Memory::MAX_ROM_SIZE, rom_size)};
         }
         // clear pixel buffer
         _display.clear();

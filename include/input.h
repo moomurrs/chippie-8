@@ -34,11 +34,10 @@ class Input {
     // used by EX?? input instructions
     bool is_pressing(Keys key) {
         if (key >= Keys::NONE) {
-            std::string err{
-                "ERROR: key enum out of range (are you using key raylib "
-                "values?)"};
-            spdlog::error(err);
-            throw std::runtime_error{err};
+            throw std::runtime_error{
+                fmt::format("Key enum out of range {} (are you using "
+                            "key raylib values?).",
+                            (int)key)};
         }
         return IsKeyDown(key_map.at((int)key));
     }
