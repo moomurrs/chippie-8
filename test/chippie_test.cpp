@@ -6,16 +6,68 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
-#include <iostream>
 #include <string>
-
-void print_char_hex(std::uint8_t decimal) {
-    std::cout << "byte: 0x" << std::setw(2) << std::setfill('0') << std::hex
-              << std::uppercase << (0xFF & decimal) << std::dec << "\n";
-}
+#include <type_traits>
 
 constexpr auto ROM_START = static_cast<std::int32_t>(Memory::ROM_START);
+
+static_assert(!std::is_copy_constructible_v<Beeper> &&
+                  !std::is_copy_assignable_v<Beeper>,
+              "a copied Beeper would unload its sound twice");
+
+// writes a throwaway ROM of `size` bytes, each set to `value`
+std::string make_rom(const char* name, std::size_t size, char value) {
+    const auto path = std::filesystem::temp_directory_path() / name;
+    std::ofstream{path, std::ios::binary} << std::string(size, value);
+    return path.string();
+}
+
+TEST_CASE("no instruction before the first fetch") {
+    Chippie chippie{};
+    REQUIRE(chippie.get_instruction() == 0);
+    REQUIRE(chippie.get_first_half() == 0);
+    REQUIRE(chippie.get_second_half() == 0);
+}
+
+TEST_CASE("loading a smaller ROM leaves nothing from the previous one") {
+    const std::string big = make_rom("chippie_big.ch8", 100, '\x11');
+    const std::string small = make_rom("chippie_small.ch8", 2, '\x22');
+
+    Chippie chippie{};
+    chippie.load_rom_to_ram(big.c_str());
+    chippie.memory().ram(4095) = 0xAB;  // written by the game while running
+    chippie.fetch();
+    REQUIRE(chippie.get_instruction() == 0x1111);
+
+    chippie.load_rom_to_ram(small.c_str());
+    REQUIRE(chippie.get_instruction() == 0);
+    REQUIRE(chippie.memory().ram(ROM_START + 1) == 0x22);
+    for (auto i = ROM_START + 2; i < 4096; i++) {
+        REQUIRE(chippie.memory().ram(i) == 0);
+    }
+    REQUIRE(chippie.memory().font_byte(0) == 0xF0);
+    REQUIRE(chippie.memory().font_byte(79) == 0x80);
+
+    std::filesystem::remove(big);
+    std::filesystem::remove(small);
+}
+
+TEST_CASE("Chippie objects share one audio device") {
+    {
+        Chippie first{};
+        if (!IsAudioDeviceReady()) {
+            MESSAGE("no audio device on this machine, skipping");
+            return;
+        }
+        {
+            Chippie second{};
+        }
+        // destroying one must not take audio away from the other
+        REQUIRE(IsAudioDeviceReady());
+    }
+    // the last one to go closes the device
+    REQUIRE_FALSE(IsAudioDeviceReady());
+}
 
 TEST_CASE("memory ram test") {
     Chippie chippie{};

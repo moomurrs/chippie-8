@@ -1,4 +1,5 @@
-#include <raylib.h>
+#pragma once
+
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
@@ -70,37 +71,17 @@ class Memory {
         }
     }
 
+    // zero the program area, leaving the font below it in place
+    void erase_program_ram() {
+        std::fill(ram_memory.begin() + ROM_START, ram_memory.end(),
+                  std::uint8_t{0});
+    }
+
     // seed random generator on creation
     Memory()
         : random_generator(
               static_cast<std::mt19937::result_type>(time(nullptr))) {
         std::copy(FONT.begin(), FONT.end(), ram_memory.begin() + FONT_START);
-        InitAudioDevice();
-        beep = make_beep();
-    }
-
-    /* 0.1 s square wave at 441 Hz, so there is no sound file to ship */
-    static Sound make_beep() {
-        constexpr unsigned int SAMPLE_RATE = 44100;
-        constexpr std::size_t PERIOD = SAMPLE_RATE / 441;  // samples per cycle
-        constexpr std::int16_t VOLUME = 6000;              // at most 32767
-
-        std::array<std::int16_t, PERIOD * 44> samples{};
-        for (std::size_t i = 0; i < samples.size(); i++) {
-            samples[i] = (i % PERIOD < PERIOD / 2)
-                             ? VOLUME
-                             : static_cast<std::int16_t>(-VOLUME);
-        }
-
-        // frames, sample rate, bits per sample, channels, data
-        const Wave wave{static_cast<unsigned int>(samples.size()), SAMPLE_RATE,
-                        16, 1, samples.data()};
-        return LoadSoundFromWave(wave);  // copies the samples
-    }
-
-    ~Memory() {
-        UnloadSound(beep);
-        CloseAudioDevice();
     }
 
     std::uint16_t pc() const { return program_counter; }
@@ -165,12 +146,6 @@ class Memory {
         }
 
         sound_timer_count = static_cast<std::uint8_t>(new_time);
-    }
-
-    void play_sound() {
-        if (!IsSoundPlaying(beep)) {
-            PlaySound(beep);
-        }
     }
 
     void move_pc() {
@@ -275,8 +250,6 @@ class Memory {
     std::array<std::uint8_t, REGISTER_COUNT> vregisters{};
 
     std::mt19937 random_generator;
-
-    Sound beep;
 
     /* get byte value from rom with offset (for testing) */
     const std::uint8_t* _get_rom_offset(std::uint32_t offset) const {

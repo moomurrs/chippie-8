@@ -1,3 +1,5 @@
+#pragma once
+
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
@@ -8,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "beeper.h"
 #include "display.h"
 #include "input.h"
 #include "memory.h"
@@ -57,7 +60,7 @@ class Chippie {
         if (previous_sound > 0) {
             _memory.sound_timer(previous_sound - 1);
             // play sound
-            _memory.play_sound();
+            _beeper.play();
         }
     }
 
@@ -83,9 +86,6 @@ class Chippie {
     }
 
     void decode_execute_opcode() {
-        // spdlog::info("-----------------------------");
-        // spdlog::info("first: 0x{:x}, second: 0x{:x}", first, second);
-
         if (this->status() == Chippie::State::ERROR) {
             // detected weird/broken ROM address, do not execute
             return;
@@ -129,21 +129,16 @@ class Chippie {
                     for (std::size_t i = 0; i < n_rows; i++) {
                         // clip sprite height if too long
                         if ((y_pos_corner + i) >= Display::HEIGHT) {
-                            // spdlog::warn("too long! y start: {:d}, i:
-                            // {:d}", y_pos_corner, i);
                             break;
                         }
                         const auto index =
                             static_cast<std::int32_t>(_memory.i_reg() + i);
-                        // spdlog::info("index: {:d}", index);
                         const std::uint8_t sprite = _memory.ram(index);
 
                         // width of sprite
                         for (std::size_t j = 0; j < SPRITE_WIDTH; j++) {
                             // clip sprite width if too wide
                             if ((x_pos_corner + j) >= Display::WIDTH) {
-                                // spdlog::warn("too wide! x start: {:d}, j:
-                                // {:d}", x_pos_corner, j);
                                 break;
                             }
 
@@ -190,12 +185,8 @@ class Chippie {
                     spdlog::trace("BNNN");
                     const std::uint8_t v0 = _memory.v_reg(0);
                     const std::uint16_t nnn = opcode & nnn_mask;
-                    // const std::uint8_t x = (opcode & x_mask) >> 8;
-                    //  v reg value
-                    // const std::uint8_t vx = _memory.v_reg(x);
 
                     _memory.pc(nnn + v0);
-                    //_memory.move_pc();
                     break;
                 }
 
@@ -210,9 +201,6 @@ class Chippie {
                     const std::uint8_t random = _memory.random_number();
 
                     _memory.v_reg(x, (random & nn));
-
-                    // spdlog::info("\tvx: 0x{:x}", vx);
-                    // spdlog::info("\tnn: 0x{:x}", nn);
                     _memory.move_pc();
                     break;
                 }
@@ -222,7 +210,6 @@ class Chippie {
                     spdlog::trace("1NNN (jump)");
                     const std::uint16_t val = opcode & nnn_mask;
                     _memory.pc(val);
-                    // spdlog::info("1NNN: to location {:x}", val);
                     //  dont increment pc
                     break;
                 }
@@ -615,10 +602,6 @@ class Chippie {
                                 Memory::FONT_START +
                                 font_offset * Memory::FONT_GLYPH_BYTES);
 
-                        /*spdlog::warn("index: {:d}, font: {:d}, timer:
-                           {:d}", font_offset, font_location,
-                                         _memory.delay_timer());*/
-
                         _memory.i_reg(font_location);
 
                     } else if (nn == 0x1E) {
@@ -667,19 +650,14 @@ class Chippie {
                         if (_input.is_not_pressed() || !_input.is_released()) {
                             // no input or not released this cycle, repeat
                             // instruction
-                            // spdlog::info("\tnot ready to increment");
                             _memory.move_back_pc();
                         } else {
                             // input released, assign to vx
-
                             Input::Keys released_key =
                                 _input.released_key_value();
-                            // spdlog::info("\treleased key: {:x}",
-                            // (std::uint8_t) released_key);
                             _memory.v_reg(
                                 x, static_cast<std::uint8_t>(released_key));
                             _input.reset_key_stage();
-                            // spdlog::info("\tpressed + released");
                         }
 
                     } else {
@@ -740,7 +718,14 @@ class Chippie {
         // clear pixel buffer
         _display.clear();
         // zero out registers for fresh start
-        _memory.erase_memory(false);  // false since it'll be overwritten anyway
+        _memory.erase_memory(false);
+        // the new ROM may be shorter than the last one
+        _memory.erase_program_ram();
+        // drop any half-finished key press and the previous ROM's opcode
+        _input.reset_key_stage();
+        instruction_set = 0;
+        first_half = 0;
+        second_half = 0;
         // copy to into chippie ram
         rom.read(reinterpret_cast<char*>(_memory.get_ram_rom_start_location()),
                  static_cast<std::streamsize>(rom_size));
@@ -774,10 +759,11 @@ class Chippie {
 
     Display _display{1.0f, BLACK, RED};  // graphics helpers
     Memory _memory{};                    // internal chip8 memory
+    Beeper _beeper{};
     Input _input{};
-    std::uint16_t instruction_set;
-    std::uint8_t first_half;
-    std::uint8_t second_half;
+    std::uint16_t instruction_set{};
+    std::uint8_t first_half{};
+    std::uint8_t second_half{};
     State _status = Chippie::State::RUNNING;  // Chippie core status
 
     std::string _error_message;

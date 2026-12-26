@@ -175,6 +175,7 @@ Then create the CMake preset in VSCode:
 | Interpreter | [`include/chippie.h`](include/chippie.h) | Fetches, decodes and runs each instruction |
 | Memory | [`include/memory.h`](include/memory.h) | 4 KB of RAM, 16 registers, the stack, built-in font and timers |
 | Display | [`include/display.h`](include/display.h) | 64×32 pixel buffer, drawn with raylib |
+| Beeper | [`include/beeper.h`](include/beeper.h) | Plays the beep via raylib |
 | Input | [`include/input.h`](include/input.h) | Maps the keyboard to the CHIP-8 keypad |
 | Window and controls | [`src/main.cpp`](src/main.cpp) | Main loop and on-screen controls |
 

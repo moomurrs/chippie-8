@@ -1,3 +1,5 @@
+#pragma once
+
 #include <raylib.h>
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
