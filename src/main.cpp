@@ -31,7 +31,7 @@ int main() {
 
     // Create the window and OpenGL context
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
-    spdlog::set_level(spdlog::level::error);
+    spdlog::set_level(spdlog::level::err);
 
     // Utility function from resource_dir.h to find the resources folder and
     // set it as the current working directory so we can load from it

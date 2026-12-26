@@ -580,7 +580,7 @@ class Chippie {
                     }
 
                     // add vx to current it
-                    _memory.i_reg(sum);
+                    _memory.i_reg(sum & 0x0FFF);
 
                 } else if (nn == 0x07) {
                     // set vx to delay timer value
