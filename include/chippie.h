@@ -423,7 +423,7 @@ class Chippie {
                         const uint8_t result = (uint8_t)(vx - vy);
                         _memory.v_reg(x, (uint8_t)(vx - vy));
 
-                        spdlog::trace("\tsubtract: {:d} - {:d} = {:d}", vy, vy,
+                        spdlog::trace("\tsubtract: {:d} - {:d} = {:d}", vx, vy,
                                      _memory.v_reg(x));
 
                         if (vx - vy < 0) {
