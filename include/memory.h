@@ -24,7 +24,7 @@ class Memory {
     /* zero out all registers
        ram erased only if flagged  */
     void erase_memory(bool erase_ram) {
-        spdlog::info("erasing memory");
+        spdlog::trace("erasing memory");
         program_counter = 0x200;
         index_register = 0;
         stack_pointer = 0;
@@ -36,7 +36,7 @@ class Memory {
         }
         // only manually erase ram when flagged
         if (erase_ram) {
-            spdlog::info("|___erasing memory");
+            spdlog::trace("|___erasing memory");
             std::fill(std::begin(ram_memory), std::end(ram_memory), 0);
         }
     }
@@ -100,7 +100,7 @@ class Memory {
             throw std::runtime_error{
                 fmt::format("New sp outside range {:d}.", new_sp)};
         }
-        spdlog::info("\told sp: {:d}, new sp: {:d}", stack_pointer, new_sp);
+        spdlog::trace("\told sp: {:d}, new sp: {:d}", stack_pointer, new_sp);
         stack_pointer = new_sp;
     }
 
@@ -124,10 +124,10 @@ class Memory {
 
         if (new_time > 0) {
             // TODO: play beep
-            spdlog::info("playing beep");
+            spdlog::trace("playing beep");
         } else {
             // stop beep
-            spdlog::info("stopping beep");
+            spdlog::trace("stopping beep");
         }
 
         sound_timer_count = new_time;

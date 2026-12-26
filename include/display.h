@@ -12,7 +12,7 @@ class Display {
     Display(float mag, Color background, Color pixel)
         : magnifier(mag), background_color(background), pixel_color(pixel) {
         // draw the blank pixels on startup
-        spdlog::info("display: initializing...");
+        spdlog::trace("display: initializing...");
     }
 
     // render screen pixels, according to pixel buffer data
