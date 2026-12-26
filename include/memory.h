@@ -165,7 +165,7 @@ class Memory {
     }
 
     const uint16_t& stack_layer(int32_t index) {
-        if (index < 0 || index > 16) {
+        if (index < 0 || index >= 16) {
             std::string err{"ERROR: bad stack depth index "};
             spdlog::critical(err + "{:d}", index);
             throw std::runtime_error{err};
@@ -174,7 +174,7 @@ class Memory {
     }
 
     void stack_layer(int32_t index, int32_t value) {
-        if (index < 0 || index > 16) {
+        if (index < 0 || index >= 16) {
             std::string err{"ERROR: bad stack depth index "};
             spdlog::critical(err + "{:d}", index);
             throw std::runtime_error{err};
