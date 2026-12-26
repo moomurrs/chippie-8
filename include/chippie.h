@@ -75,9 +75,8 @@ class Chippie {
                          second_half);
             instruction_set = (first_half << 8) | second_half;
         } catch (const std::exception& e) {
-            spdlog::error("Broken ROM at pc 0x{:x}, halting: {}", _memory.pc(),
-                          e.what());
-            this->_status = Chippie::State::ERROR;
+            report(fmt::format("Broken ROM at 0x{:03x}: {}", _memory.pc(),
+                               e.what()));
         }
     }
 
@@ -689,13 +688,28 @@ class Chippie {
                         "Bad instruction during decode/execute!"};
             }
         } catch (const std::exception& e) {
-            spdlog::critical("Broken ROM: halting: {}", e.what());
-            this->_status = Chippie::State::ERROR;
+            report(fmt::format("Broken ROM at 0x{:03x}, opcode 0x{:04x}: {}",
+                               _memory.pc(), instruction_set, e.what()));
+        }
+    }
+
+    // empty when nothing has gone wrong
+    const std::string& error_message() const { return _error_message; }
+
+    // load_rom_to_ram, but a bad file is reported instead of thrown
+    bool try_load_rom(const char* file_path) {
+        try {
+            load_rom_to_ram(file_path);
+            return true;
+        } catch (const std::exception& e) {
+            report(fmt::format("Could not load ROM: {}", e.what()));
+            return false;
         }
     }
 
     void load_rom_to_ram(const char* file_path) {
         spdlog::info("Loading into ram from rom.");
+        _error_message.clear();
         if (this->_status == Chippie::State::ERROR) {
             // clear out error if running loading new rom
             this->_status = Chippie::State::RUNNING;
@@ -755,6 +769,15 @@ class Chippie {
     uint8_t first_half;
     uint8_t second_half;
     State _status = Chippie::State::RUNNING;  // Chippie core status
+
+    std::string _error_message;
+
+    // the one place a failure is recorded: log, screen and status
+    void report(const std::string& message) {
+        spdlog::error(message);
+        _error_message = message;
+        set_error();
+    }
 
     void set_error() {
         // only Chippie can internally set error

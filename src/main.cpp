@@ -25,6 +25,33 @@ namespace fs = std::filesystem;
 constexpr auto SCREEN_WIDTH = 850;
 constexpr auto SCREEN_HEIGHT = 550;
 
+// titled box with word-wrapped text, outlined in red while there is an error;
+// raygui styles are global, so restore them
+static void draw_message_box(Rectangle bounds, const char* message) {
+    const int size = GuiGetStyle(DEFAULT, TEXT_SIZE);
+    const int line_color = GuiGetStyle(DEFAULT, LINE_COLOR);
+    const int text_color = GuiGetStyle(LABEL, TEXT_COLOR_NORMAL);
+
+    GuiSetStyle(DEFAULT, TEXT_SIZE, 20);
+    if (message[0] != '\0') {
+        GuiSetStyle(DEFAULT, LINE_COLOR, ColorToInt(RED));
+    }
+    GuiGroupBox(bounds, "Message");
+
+    GuiSetStyle(DEFAULT, TEXT_WRAP_MODE, TEXT_WRAP_WORD);
+    GuiSetStyle(DEFAULT, TEXT_ALIGNMENT_VERTICAL, TEXT_ALIGN_TOP);
+    GuiSetStyle(LABEL, TEXT_COLOR_NORMAL, ColorToInt(RED));
+    GuiLabel(
+        {bounds.x + 8, bounds.y + 14, bounds.width - 16, bounds.height - 18},
+        message);
+
+    GuiSetStyle(DEFAULT, TEXT_SIZE, size);
+    GuiSetStyle(DEFAULT, LINE_COLOR, line_color);
+    GuiSetStyle(DEFAULT, TEXT_WRAP_MODE, TEXT_WRAP_NONE);
+    GuiSetStyle(DEFAULT, TEXT_ALIGNMENT_VERTICAL, TEXT_ALIGN_MIDDLE);
+    GuiSetStyle(LABEL, TEXT_COLOR_NORMAL, text_color);
+}
+
 int main() {
     // Tell the window to use vsync and work on high DPI displays
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
@@ -43,7 +70,7 @@ int main() {
     std::string rom_text = default_rom;                          // default rom
 
     Chippie chippie{};
-    chippie.load_rom_to_ram(file_qualified_path.c_str());
+    chippie.try_load_rom(file_qualified_path.c_str());
 
     int toggle_x = chippie.display().left_pixel(20);
     int toggle_y = chippie.display().bottom_pixel(10);
@@ -64,6 +91,12 @@ int main() {
     int rom_text_x = status_text_x;
     int rom_text_y = status_text_y + 50;
     int rom_text_size = 25;
+
+    // to the right of the status line, filling the rest of the width
+    const float message_x =
+        status_text_x + MeasureText("Status : RUNNING", status_text_size) + 30;
+    const Rectangle message_box = {message_x, status_text_y - 22.0f,
+                                   SCREEN_WIDTH - message_x - 20, 72.0f};
 
     // roms/ sits next to resources/, which is the current working directory
     const std::string roms_dir =
@@ -101,8 +134,9 @@ int main() {
                 file_qualified_path =
                     TextFormat("%s", fullPath.string().c_str());
                 // load rom into ram
-                chippie.load_rom_to_ram(file_qualified_path.c_str());
-                rom_text = fileDialogState.fileNameText;
+                if (chippie.try_load_rom(file_qualified_path.c_str())) {
+                    rom_text = fileDialogState.fileNameText;
+                }
             }
             fileDialogState.SelectFilePressed = false;
         }
@@ -190,6 +224,7 @@ int main() {
         chippie.display().render();
 
         GuiSetState(STATE_NORMAL);  // always draw load button
+        draw_message_box(message_box, chippie.error_message().c_str());
         // raygui: controls drawing
         //----------------------------------------------------------------------------------
         if (fileDialogState.windowActive) GuiLock();
