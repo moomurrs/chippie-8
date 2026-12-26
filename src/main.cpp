@@ -82,8 +82,6 @@ int main() {
     int halt_program = 0;
     bool step_forward = false;
 
-    std::string status = "RUNNING";
-
     // timer/frequency variables
     const double timerTick = 1.0 / 60.0;  // 60Hz heartbeat
     const double maxAccumDelta = 0.1;  // 100ms is max delta accumulated frame
@@ -121,7 +119,7 @@ int main() {
             {(float)chippie.display().left_pixel(20),
              (float)chippie.display().bottom_pixel(10), 90.0f, 30.0f},
             "RUN;HALT", &halt_program);
-        chippie.set_halted(true);
+        chippie.set_halted(halt_program);
 
         // execute opcode if toggle slider is ON
         if (!halt_program) {
@@ -158,7 +156,6 @@ int main() {
             }
             DrawText("next opcode: 0x----", op_text_x, op_text_y, op_text_size,
                      GRAY);
-            status = "RUNNING";
             // DrawText(TextFormat("Status : %s", status.c_str()),
             // status_text_x, status_text_y, status_text_size, GREEN);
         } else {
@@ -180,12 +177,11 @@ int main() {
                 // update clocks
                 chippie.tick();
             }
-            status = "HALTED";
-            DrawText(TextFormat("Status : %s", status.c_str()), status_text_x,
-                     status_text_y, status_text_size, GREEN);
         }
-        DrawText(TextFormat("Status : %s", status.c_str()), status_text_x,
-                 status_text_y, status_text_size, GREEN);
+        const Color status_color =
+            chippie.status() == Chippie::State::ERROR ? RED : GREEN;
+        DrawText(TextFormat("Status : %s", chippie.status_name()),
+                 status_text_x, status_text_y, status_text_size, status_color);
         DrawText(TextFormat("ROM : %s", rom_text.c_str()), rom_text_x,
                  rom_text_y, rom_text_size, SKYBLUE);
         DrawText("Made by Murun", SCREEN_WIDTH - 175, SCREEN_HEIGHT - 25, 20,

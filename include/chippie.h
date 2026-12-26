@@ -30,6 +30,21 @@ class Chippie {
 
     Chippie::State status() const { return this->_status; };
 
+    // get string versions of enum status
+    const char* status_name() const {
+        switch (this->_status) {
+            case Chippie::State::RUNNING:
+                return "RUNNING";
+            case Chippie::State::HALTED:
+                return "HALTED";
+            case Chippie::State::ERROR:
+                return "ERROR";
+            default:
+                return "UNKNOWN";
+        }
+    }
+
+    /* Fetch, Decode, Execute loop */
     void tick() {
         uint8_t previous_delay = _memory.delay_timer();
         uint8_t previous_sound = _memory.sound_timer();
