@@ -439,7 +439,7 @@ class Chippie {
                         _memory.v_reg(x, vy);
                         // shift vx right 1 bit
                         const uint8_t bit_mask = 0b00000001;
-                        const uint8_t last_bit = vx & bit_mask;
+                        const uint8_t last_bit = vy & bit_mask;
 
                         // grab new vx again
                         const uint8_t new_vx = _memory.v_reg(x);
