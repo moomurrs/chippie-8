@@ -6,7 +6,6 @@
 #endif
 
 #include "raylib.h"
-#include "resource_dir.h"
 
 extern "C" {
 #include "gui_window_file_dialog.h"
@@ -60,13 +59,11 @@ int main() {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
     spdlog::set_level(spdlog::level::err);
 
-    // Utility function from resource_dir.h to find the resources folder and
-    // set it as the current working directory so we can load from it
-    SearchAndSetResourceDir("resources");
-
     // name and fully-qualified path of rom file
     std::string default_rom = "Brix_Gustafsson_1990.ch8";
-    std::string file_qualified_path = "../roms/" + default_rom;  // default rom
+    // roms/ sits next to the program
+    const fs::path roms_path = fs::path(GetApplicationDirectory()) / "roms";
+    std::string file_qualified_path = (roms_path / default_rom).string();
     std::string rom_text = default_rom;                          // default rom
 
     Chippie chippie{};
@@ -98,12 +95,8 @@ int main() {
     const Rectangle message_box = {message_x, status_text_y - 22.0f,
                                    SCREEN_WIDTH - message_x - 20, 72.0f};
 
-    // roms/ sits next to resources/, which is the current working directory
-    const std::string roms_dir =
-        (fs::current_path().parent_path() / "roms").string();
-
     GuiWindowFileDialogState fileDialogState =
-        InitGuiWindowFileDialog(roms_dir.c_str());
+        InitGuiWindowFileDialog(roms_path.string().c_str());
 
     // list only .ch8 files (folders still show, so you can browse)
     TextCopy(fileDialogState.filterExt, ".ch8");

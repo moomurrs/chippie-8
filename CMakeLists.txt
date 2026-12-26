@@ -64,10 +64,8 @@ if(MSVC)
     target_link_options(chippie-8 PRIVATE /ENTRY:mainCRTStartup)
 endif()
 
-# Copy the sounds and ROMs next to the program
+# Copy the ROMs next to the program
 add_custom_target(copy_assets
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${PROJECT_SOURCE_DIR}/resources" "${PROJECT_BINARY_DIR}/bin/resources"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${PROJECT_SOURCE_DIR}/roms" "${PROJECT_BINARY_DIR}/bin/roms"
     VERBATIM

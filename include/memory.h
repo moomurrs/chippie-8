@@ -44,7 +44,24 @@ class Memory {
     // seed random generator on creation
     Memory() : random_generator(time(nullptr)) {
         InitAudioDevice();
-        beep = LoadSound("beep.wav");
+        beep = make_beep();
+    }
+
+    /* 0.1 s square wave at 441 Hz, so there is no sound file to ship */
+    static Sound make_beep() {
+        constexpr unsigned int SAMPLE_RATE = 44100;
+        constexpr size_t PERIOD = SAMPLE_RATE / 441;  // samples per cycle
+        constexpr int16_t VOLUME = 6000;              // at most 32767
+
+        std::array<int16_t, PERIOD * 44> samples{};
+        for (size_t i = 0; i < samples.size(); i++) {
+            samples[i] = (i % PERIOD < PERIOD / 2) ? VOLUME : -VOLUME;
+        }
+
+        // frames, sample rate, bits per sample, channels, data
+        const Wave wave{static_cast<unsigned int>(samples.size()), SAMPLE_RATE,
+                        16, 1, samples.data()};
+        return LoadSoundFromWave(wave);  // copies the samples
     }
 
     ~Memory() {

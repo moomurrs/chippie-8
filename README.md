@@ -102,7 +102,7 @@ For rebuilding from scratch to avoid stale binaries:
 cmake --build out --config Release --clean-first
 ```
 
-The program is written to `out/bin/`, next to copies of the `resources` and `roms` folders it needs. To share a build, copy the whole `out/bin` folder.
+The program is written to `out/bin/`, next to a copy of the `roms` folder. The beep is built into the program. To share a build, copy the whole `out/bin` folder.
 
 For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
 
