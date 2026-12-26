@@ -1,6 +1,7 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -28,7 +29,7 @@ class Chippie {
 
     void set_running() { this->_status = Chippie::State::RUNNING; }
 
-    Chippie::State status() const { return this->_status; };
+    Chippie::State status() const { return this->_status; }
 
     // get string versions of enum status
     const char* status_name() const {
@@ -46,8 +47,8 @@ class Chippie {
 
     /* Fetch, Decode, Execute loop */
     void tick() {
-        uint8_t previous_delay = _memory.delay_timer();
-        uint8_t previous_sound = _memory.sound_timer();
+        std::uint8_t previous_delay = _memory.delay_timer();
+        std::uint8_t previous_sound = _memory.sound_timer();
         // decrement delay on each tick
         if (previous_delay > 0) {
             _memory.delay_timer(previous_delay - 1);
@@ -67,13 +68,14 @@ class Chippie {
         }
 
         try {
-            const uint16_t pc = _memory.pc();
+            const std::uint16_t pc = _memory.pc();
             first_half = _memory.ram(pc);
             second_half = _memory.ram(pc + 1);
             spdlog::trace("-----------------------------");
             spdlog::trace("first: 0x{:x}, second: 0x{:x}", first_half,
-                         second_half);
-            instruction_set = (first_half << 8) | second_half;
+                          second_half);
+            instruction_set =
+                static_cast<std::uint16_t>((first_half << 8) | second_half);
         } catch (const std::exception& e) {
             report(fmt::format("Broken ROM at 0x{:03x}: {}.", _memory.pc(),
                                e.what()));
@@ -90,54 +92,56 @@ class Chippie {
         }
 
         try {
-            const uint16_t opcode = instruction_set;
+            const std::uint16_t opcode = instruction_set;
 
-            constexpr uint16_t op_mask = 0xF000;
-            constexpr uint16_t x_mask = 0x0F00;  // 2nd nibble
-            constexpr uint16_t y_mask = 0x00F0;  // 3rd nibble
-            constexpr uint16_t n_mask = 0x000F;  // 4th nibble
+            constexpr std::uint16_t op_mask = 0xF000;
+            constexpr std::uint16_t x_mask = 0x0F00;  // 2nd nibble
+            constexpr std::uint16_t y_mask = 0x00F0;  // 3rd nibble
+            constexpr std::uint16_t n_mask = 0x000F;  // 4th nibble
 
             // 8-bit immediate value
-            constexpr uint16_t nn_mask = 0x00FF;  // 3rd & 4th nibble
+            constexpr std::uint16_t nn_mask = 0x00FF;  // 3rd & 4th nibble
             // 12-bit immediate value
-            constexpr uint16_t nnn_mask = 0x0FFF;  // 2nd, 3rd, & 4th nibble
+            constexpr std::uint16_t nnn_mask =
+                0x0FFF;  // 2nd, 3rd, & 4th nibble
 
-            const uint8_t command_nibble = (opcode & op_mask) >> 12;
+            const std::uint8_t command_nibble = (opcode & op_mask) >> 12;
 
             switch (command_nibble) {
                 case 0xD: {
                     // manipulate pixel buffer (which gets drawn from)
                     spdlog::trace("DXYN");
-                    const uint16_t x_nibble = (opcode & x_mask) >> 8;
-                    const uint16_t y_nibble = (opcode & y_mask) >> 4;
-                    const uint16_t n_rows = (opcode & n_mask);
+                    const std::uint16_t x_nibble = (opcode & x_mask) >> 8;
+                    const std::uint16_t y_nibble = (opcode & y_mask) >> 4;
+                    const std::uint16_t n_rows = (opcode & n_mask);
 
                     // wrap starting position
-                    const uint16_t x_pos_corner =
-                        (_memory.v_reg(x_nibble)) % 64;
-                    const uint16_t y_pos_corner =
-                        (_memory.v_reg(y_nibble)) % 32;
+                    const std::uint16_t x_pos_corner =
+                        (_memory.v_reg(x_nibble)) % Display::WIDTH;
+                    const std::uint16_t y_pos_corner =
+                        (_memory.v_reg(y_nibble)) % Display::HEIGHT;
 
                     // set vf to 0
-                    _memory.v_reg(15, 0);
+                    _memory.v_reg(Memory::FLAG_REGISTER, 0);
 
-                    uint8_t bit_mask = 0b10000000;
+                    std::uint8_t bit_mask = 0b10000000;
                     // height of sprite
-                    for (size_t i = 0; i < n_rows; i++) {
+                    for (std::size_t i = 0; i < n_rows; i++) {
                         // clip sprite height if too long
-                        if ((y_pos_corner + i) > 31) {
+                        if ((y_pos_corner + i) >= Display::HEIGHT) {
                             // spdlog::warn("too long! y start: {:d}, i:
                             // {:d}", y_pos_corner, i);
                             break;
                         }
-                        const uint16_t index = _memory.i_reg() + i;
+                        const auto index =
+                            static_cast<std::int32_t>(_memory.i_reg() + i);
                         // spdlog::info("index: {:d}", index);
-                        const uint8_t sprite = _memory.ram(index);
+                        const std::uint8_t sprite = _memory.ram(index);
 
                         // width of sprite
-                        for (size_t j = 0; j < 8; j++) {
+                        for (std::size_t j = 0; j < SPRITE_WIDTH; j++) {
                             // clip sprite width if too wide
-                            if ((x_pos_corner + j) > 63) {
+                            if ((x_pos_corner + j) >= Display::WIDTH) {
                                 // spdlog::warn("too wide! x start: {:d}, j:
                                 // {:d}", x_pos_corner, j);
                                 break;
@@ -155,7 +159,7 @@ class Chippie {
                                     // do nothing, set vf flag
                                     _display.pixels()[y_pos_corner + i]
                                                      [x_pos_corner + j] = false;
-                                    _memory.v_reg(0xF, 1);
+                                    _memory.v_reg(Memory::FLAG_REGISTER, 1);
                                 } else {
                                     _display.pixels()[y_pos_corner + i]
                                                      [x_pos_corner + j] = true;
@@ -175,7 +179,7 @@ class Chippie {
                 case 0xA: {
                     // set index register i
                     spdlog::trace("ANNN");
-                    const uint16_t nnn = opcode & nnn_mask;
+                    const std::uint16_t nnn = opcode & nnn_mask;
                     _memory.i_reg(nnn);
                     _memory.move_pc();
                     break;
@@ -184,11 +188,11 @@ class Chippie {
                 case 0xB: {
                     // jump to address nnn + v0
                     spdlog::trace("BNNN");
-                    const uint8_t v0 = _memory.v_reg(0);
-                    const uint16_t nnn = opcode & nnn_mask;
-                    // const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t v0 = _memory.v_reg(0);
+                    const std::uint16_t nnn = opcode & nnn_mask;
+                    // const std::uint8_t x = (opcode & x_mask) >> 8;
                     //  v reg value
-                    // const uint8_t vx = _memory.v_reg(x);
+                    // const std::uint8_t vx = _memory.v_reg(x);
 
                     _memory.pc(nnn + v0);
                     //_memory.move_pc();
@@ -199,11 +203,11 @@ class Chippie {
                     // AND random num with nn, put in vx
                     spdlog::trace("CXNN");
                     // v index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // immediate value
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t nn = opcode & nn_mask;
 
-                    const uint8_t random = _memory.random_number();
+                    const std::uint8_t random = _memory.random_number();
 
                     _memory.v_reg(x, (random & nn));
 
@@ -216,7 +220,7 @@ class Chippie {
                 case 0x1: {
                     // jump to immediate value nnn
                     spdlog::trace("1NNN (jump)");
-                    const uint16_t val = opcode & nnn_mask;
+                    const std::uint16_t val = opcode & nnn_mask;
                     _memory.pc(val);
                     // spdlog::info("1NNN: to location {:x}", val);
                     //  dont increment pc
@@ -226,13 +230,13 @@ class Chippie {
                 case 0x2: {
                     // run subroutine at nnn, cache current pc on stack
                     spdlog::trace("2NNN (subroutine)");
-                    const uint16_t sub_routine = opcode & nnn_mask;
+                    const std::uint16_t sub_routine = opcode & nnn_mask;
 
-                    const uint16_t current_sp = _memory.sp();
-                    const uint16_t current_pc = _memory.pc();
+                    const std::uint16_t current_sp = _memory.sp();
+                    const std::uint16_t current_pc = _memory.pc();
 
                     spdlog::trace("\tstack index: {:d} saving pc: {:d}",
-                                 current_sp, current_pc);
+                                  current_sp, current_pc);
 
                     // push program counter to stack
                     _memory.stack_layer(current_sp, current_pc);
@@ -243,7 +247,7 @@ class Chippie {
                     _memory.pc(sub_routine);
 
                     spdlog::trace("\tnew stack: {:d}, new pc: {:d}",
-                                 _memory.sp(), sub_routine);
+                                  _memory.sp(), sub_routine);
 
                     break;
                 }
@@ -260,8 +264,8 @@ class Chippie {
                         // return from subroutine
                         spdlog::trace("00EE: return subroutine");
                         // pop stack depth
-                        const uint16_t current_sp = _memory.sp();
-                        const uint16_t return_pc =
+                        const std::uint16_t current_sp = _memory.sp();
+                        const std::uint16_t return_pc =
                             _memory.stack_layer(current_sp - 1);
                         spdlog::trace(
                             "\tprevious stack: {:d}, returning to pc: {:d}",
@@ -269,7 +273,7 @@ class Chippie {
 
                         _memory.pc(_memory.stack_layer(current_sp - 1));
                         // pop stack
-                        const uint16_t new_sp = current_sp - 1;
+                        const std::uint16_t new_sp = current_sp - 1;
                         _memory.sp(new_sp);
                         // move pc past the old instruction
                         _memory.move_pc();
@@ -286,11 +290,11 @@ class Chippie {
                     // skip instruction(2 bytes) if vx == nn
                     spdlog::trace("3XNN");
                     // v index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // v reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
                     // immediate value
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t nn = opcode & nn_mask;
                     // skip the next instruction if equal
                     if (vx == nn) {
                         _memory.move_pc();
@@ -307,11 +311,11 @@ class Chippie {
                     // skip instruction(2 bytes) if vx != nn
                     spdlog::trace("4XNN");
                     // v index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // v reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
                     // immediate value
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t nn = opcode & nn_mask;
                     // skip the next instruction if not equal
                     if (vx != nn) {
                         spdlog::trace("\tskipped");
@@ -331,13 +335,13 @@ class Chippie {
                     // skip if vx == vy
                     spdlog::trace("5XY0");
                     // x index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // y index
-                    const uint8_t y = (opcode & y_mask) >> 4;
+                    const std::uint8_t y = (opcode & y_mask) >> 4;
                     // vx reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
                     // vy reg value
-                    const uint8_t vy = _memory.v_reg(y);
+                    const std::uint8_t vy = _memory.v_reg(y);
 
                     if (vx == vy) {
                         _memory.move_pc();
@@ -352,8 +356,8 @@ class Chippie {
 
                 case 0x6: {
                     // set register to immediate value nn
-                    const uint8_t x = (opcode & x_mask) >> 8;
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t nn = opcode & nn_mask;
                     spdlog::trace("6XNN");
                     spdlog::trace("\tx: 0x{:x}", x);
                     spdlog::trace("\tnn: 0x{:x}", nn);
@@ -365,29 +369,29 @@ class Chippie {
 
                 case 0x7: {
                     // add immediate value nn to register vx
-                    const uint8_t x = (opcode & x_mask) >> 8;
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t nn = opcode & nn_mask;
                     spdlog::trace("7XNN");
                     spdlog::trace("\tx: 0x{:x}", x);
                     spdlog::trace("\tnn: 0x{:x}", nn);
 
-                    const uint16_t vx = _memory.v_reg(x);
+                    const std::uint16_t vx = _memory.v_reg(x);
                     spdlog::trace("\tcurrent reg val: 0x{:x}", vx);
-                    _memory.v_reg(x, (vx + nn) % 256);
+                    _memory.v_reg(x, (vx + nn) % (UINT8_MAX + 1));
                     _memory.move_pc();
                     break;
                 }
 
                 case 0x8: {
-                    uint8_t derivative = opcode & n_mask;
+                    std::uint8_t derivative = opcode & n_mask;
                     // x index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // y index
-                    const uint8_t y = (opcode & y_mask) >> 4;
+                    const std::uint8_t y = (opcode & y_mask) >> 4;
                     // vx reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
                     // vy reg value
-                    const uint8_t vy = _memory.v_reg(y);
+                    const std::uint8_t vy = _memory.v_reg(y);
 
                     if (derivative == 0) {
                         spdlog::trace("0x8XY version 0");
@@ -395,41 +399,40 @@ class Chippie {
                     } else if (derivative == 0x1) {
                         spdlog::trace("0x8XY version 1");
                         _memory.v_reg(x, vx | vy);
-                        _memory.v_reg(0xF, 0);
+                        _memory.v_reg(Memory::FLAG_REGISTER, 0);
                     } else if (derivative == 0x2) {
                         spdlog::trace("0x8XY version 2");
                         _memory.v_reg(x, vx & vy);
-                        _memory.v_reg(0xF, 0);
+                        _memory.v_reg(Memory::FLAG_REGISTER, 0);
                     } else if (derivative == 0x3) {
                         spdlog::trace("0x8XY version 3");
                         _memory.v_reg(x, vx ^ vy);
-                        _memory.v_reg(0xF, 0);
+                        _memory.v_reg(Memory::FLAG_REGISTER, 0);
                     } else if (derivative == 0x4) {
                         spdlog::trace("0x8XY version 4");
                         // only keep lower byte, if overflowed
-                        _memory.v_reg(x, (uint8_t)(vx + vy));
-                        if (vx + vy > 255) {
+                        _memory.v_reg(x, static_cast<std::uint8_t>(vx + vy));
+                        if (vx + vy > UINT8_MAX) {
                             // vf carry enable
-                            _memory.v_reg(0xF, 1);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 1);
                         } else {
                             // vf no carry
-                            _memory.v_reg(0xF, 0);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 0);
                         }
 
                     } else if (derivative == 0x5) {
                         spdlog::trace("0x8XY version 5 (subtract)");
                         // only keep lower byte, if underflowed
 
-                        const uint8_t result = (uint8_t)(vx - vy);
-                        _memory.v_reg(x, (uint8_t)(vx - vy));
+                        _memory.v_reg(x, static_cast<std::uint8_t>(vx - vy));
 
                         spdlog::trace("\tsubtract: {:d} - {:d} = {:d}", vx, vy,
-                                     _memory.v_reg(x));
+                                      _memory.v_reg(x));
 
                         if (vx - vy < 0) {
-                            _memory.v_reg(0xF, 0);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 0);
                         } else {
-                            _memory.v_reg(0xF, 1);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 1);
                         }
 
                     } else if (derivative == 0x6) {
@@ -438,25 +441,25 @@ class Chippie {
                         // vy value to x index
                         _memory.v_reg(x, vy);
                         // shift vx right 1 bit
-                        const uint8_t bit_mask = 0b00000001;
-                        const uint8_t last_bit = vy & bit_mask;
+                        const std::uint8_t bit_mask = 0b00000001;
+                        const std::uint8_t last_bit = vy & bit_mask;
 
                         // grab new vx again
-                        const uint8_t new_vx = _memory.v_reg(x);
+                        const std::uint8_t new_vx = _memory.v_reg(x);
 
                         // shift vx right 1 bit, update index x
                         _memory.v_reg(x, new_vx >> 1);
                         // carry set, depending on value of bit shifted out
-                        _memory.v_reg(0xF, last_bit);
+                        _memory.v_reg(Memory::FLAG_REGISTER, last_bit);
 
                     } else if (derivative == 0x7) {
                         spdlog::trace("0x8XY version 7");
                         // only keep lower byte, if underflowed
-                        _memory.v_reg(x, (uint8_t)(vy - vx));
+                        _memory.v_reg(x, static_cast<std::uint8_t>(vy - vx));
                         if (vy - vx < 0) {
-                            _memory.v_reg(0xF, 0);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 0);
                         } else {
-                            _memory.v_reg(0xF, 1);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 1);
                         }
 
                     } else if (derivative == 0xE) {
@@ -465,19 +468,20 @@ class Chippie {
                         // vy value to x index
                         _memory.v_reg(x, vy);
                         // grab new vx again
-                        const uint8_t new_vx = _memory.v_reg(x);
+                        const std::uint8_t new_vx = _memory.v_reg(x);
                         // shift vx right 1 bit
-                        const uint8_t bit_mask = 0b10000000;
-                        const uint8_t last_bit = (new_vx & bit_mask) >> 7;
+                        const std::uint8_t bit_mask = 0b10000000;
+                        const std::uint8_t last_bit = (new_vx & bit_mask) >> 7;
 
                         // spdlog::trace("vx: {:x}", vx);
-                        uint8_t vx_left_shift = new_vx << 1;
+                        std::uint8_t vx_left_shift =
+                            static_cast<std::uint8_t>(new_vx << 1);
                         // spdlog::trace("LEFT: {:x}", vx_left_shift);
 
                         // shift vx left 1 bit, update index x
                         _memory.v_reg(x, vx_left_shift);
                         // carry set, depending on value of bit shifted out
-                        _memory.v_reg(0xF, last_bit);
+                        _memory.v_reg(Memory::FLAG_REGISTER, last_bit);
 
                     } else {
                         throw std::runtime_error{"Bad 0x8XY? derivative."};
@@ -491,14 +495,14 @@ class Chippie {
                     // skip if vx != vy
                     spdlog::trace("9XY0");
                     // x index
-                    const uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
                     // y index
-                    const uint8_t y = (opcode & y_mask) >> 4;
+                    const std::uint8_t y = (opcode & y_mask) >> 4;
 
                     // vx reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
                     // vy reg value
-                    const uint8_t vy = _memory.v_reg(y);
+                    const std::uint8_t vy = _memory.v_reg(y);
 
                     if (vx != vy) {
                         _memory.move_pc();
@@ -514,16 +518,17 @@ class Chippie {
                 }
 
                 case 0xE: {
-                    const uint8_t x = (opcode & x_mask) >> 8;
-                    const uint8_t nn = opcode & nn_mask;
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t nn = opcode & nn_mask;
                     // vx reg value
-                    const uint8_t vx = _memory.v_reg(x);
+                    const std::uint8_t vx = _memory.v_reg(x);
 
                     if (nn == 0x9E) {
                         spdlog::trace("0xEX 9E");
                         spdlog::trace("\tkey press check: {:x}", vx);
 
-                        bool key_status = _input.is_pressing((Input::Keys)vx);
+                        bool key_status =
+                            _input.is_pressing(static_cast<Input::Keys>(vx));
 
                         if (key_status) {
                             // pressed, skip next instruction
@@ -537,7 +542,8 @@ class Chippie {
                         spdlog::trace("0xEX A1");
                         spdlog::trace("key press check: {:x}", vx);
 
-                        bool key_status = _input.is_pressing((Input::Keys)vx);
+                        bool key_status =
+                            _input.is_pressing(static_cast<Input::Keys>(vx));
 
                         if (!key_status) {
                             // not pressed, skip next instruction
@@ -545,8 +551,7 @@ class Chippie {
                         }
 
                     } else {
-                        throw std::runtime_error{
-                            "Bad 0xEX?? instruction."};
+                        throw std::runtime_error{"Bad 0xEX?? instruction."};
                     }
 
                     _memory.move_pc();
@@ -554,49 +559,49 @@ class Chippie {
                 }
 
                 case 0xF: {
-                    const uint8_t x = (opcode & x_mask) >> 8;
-                    const uint8_t nn = opcode & nn_mask;
-                    const uint16_t start = _memory.i_reg();
+                    const std::uint8_t x = (opcode & x_mask) >> 8;
+                    const std::uint8_t nn = opcode & nn_mask;
+                    const std::uint16_t start = _memory.i_reg();
 
                     if (nn == 0x65) {
                         spdlog::trace("0xFX65");
                         // copy contiguous ram starting at i to registers [0, x]
 
-                        for (size_t i = 0; i <= x; i++) {
-                            const uint8_t& location = _memory.ram(start + i);
+                        for (int i = 0; i <= x; i++) {
+                            const std::uint8_t& location =
+                                _memory.ram(start + i);
                             _memory.v_reg(i, location);
                             //_memory.i_reg(start + i);
                         }
                         // TODO: make this quark optional
-                        _memory.i_reg((start + 1 + x) &
-                                      0x0FFF);  // don't go past 4095
+                        _memory.i_reg((start + 1 + x) & Memory::ADDRESS_MASK);
 
                     } else if (nn == 0x55) {
                         spdlog::trace("0xFX55");
                         // copy register values [0, x] to ram contiguous
                         // starting at i
 
-                        for (size_t i = 0; i <= x; i++) {
-                            uint8_t& location = _memory.ram(start + i);
+                        for (int i = 0; i <= x; i++) {
+                            std::uint8_t& location = _memory.ram(start + i);
                             location = _memory.v_reg(i);
                             //_memory.i_reg(start + i);
                         }
                         // TODO: make this quark optional
-                        _memory.i_reg((start + 1 + x) &
-                                      0x0FFF);  // don't go past 4095
+                        _memory.i_reg((start + 1 + x) & Memory::ADDRESS_MASK);
 
                     } else if (nn == 0x33) {
                         // binary to decimal conversion
                         spdlog::trace("0xFX33");
-                        const uint8_t vx = _memory.v_reg(x);
+                        const std::uint8_t vx = _memory.v_reg(x);
 
                         // get digit of vx
-                        const uint8_t digit[3] = {(uint8_t)(vx / 100),
-                                                  (uint8_t)((vx % 100) / 10),
-                                                  (uint8_t)(vx % 10)};
+                        const std::uint8_t digit[3] = {
+                            static_cast<std::uint8_t>(vx / 100),
+                            static_cast<std::uint8_t>((vx % 100) / 10),
+                            static_cast<std::uint8_t>(vx % 10)};
                         // assign each digit to i contiguous
-                        for (size_t i = 0; i < 3; i++) {
-                            uint8_t& location = _memory.ram(start + i);
+                        for (int i = 0; i < 3; i++) {
+                            std::uint8_t& location = _memory.ram(start + i);
                             location = digit[i];
                         }
 
@@ -604,9 +609,11 @@ class Chippie {
                         // load font
                         spdlog::trace("0xFX29");
 
-                        const uint8_t font_offset = _memory.v_reg(x);
-                        const uint16_t font_location =
-                            0x050 + (font_offset * 5);
+                        const std::uint8_t font_offset = _memory.v_reg(x);
+                        const std::uint16_t font_location =
+                            static_cast<std::uint16_t>(
+                                Memory::FONT_START +
+                                font_offset * Memory::FONT_GLYPH_BYTES);
 
                         /*spdlog::warn("index: {:d}, font: {:d}, timer:
                            {:d}", font_offset, font_location,
@@ -617,45 +624,45 @@ class Chippie {
                     } else if (nn == 0x1E) {
                         spdlog::trace("0xFX1E");
 
-                        const uint8_t vx = _memory.v_reg(x);
-                        const uint16_t i = _memory.i_reg();
+                        const std::uint8_t vx = _memory.v_reg(x);
+                        const std::uint16_t i = _memory.i_reg();
 
-                        const uint16_t sum = vx + i;
+                        const std::uint16_t sum = vx + i;
 
                         // WARNING: original COSMAC Chip didn't do this
                         // but some chip8 games rely on this
-                        if (sum > 0xFFF) {
+                        if (sum > Memory::ADDRESS_MASK) {
                             // outside the normal addressing range
-                            _memory.v_reg(0xF, 1);
+                            _memory.v_reg(Memory::FLAG_REGISTER, 1);
                         }
 
                         // add vx to current it
-                        _memory.i_reg(sum & 0x0FFF);
+                        _memory.i_reg(sum & Memory::ADDRESS_MASK);
 
                     } else if (nn == 0x07) {
                         // set vx to delay timer value
                         spdlog::trace("0xFX07");
-                        const uint8_t dt = _memory.delay_timer();
+                        const std::uint8_t dt = _memory.delay_timer();
                         _memory.v_reg(x, dt);
 
                     } else if (nn == 0x15) {
                         // set delay timer to vx
                         spdlog::trace("0xFX15");
                         // vx reg value
-                        const uint8_t vx = _memory.v_reg(x);
+                        const std::uint8_t vx = _memory.v_reg(x);
                         _memory.delay_timer(vx);
 
                     } else if (nn == 0x18) {
                         spdlog::trace("0xFX18");
 
                         // vx reg value
-                        const uint8_t vx = _memory.v_reg(x);
+                        const std::uint8_t vx = _memory.v_reg(x);
                         _memory.sound_timer(vx);
 
                     } else if (nn == 0x0A) {
                         // spdlog::info("0xFX 0A");
 
-                        Input::Keys pressed_key = _input.get_pressed_key();
+                        _input.get_pressed_key();  // updates key stage
 
                         if (_input.is_not_pressed() || !_input.is_released()) {
                             // no input or not released this cycle, repeat
@@ -667,16 +674,16 @@ class Chippie {
 
                             Input::Keys released_key =
                                 _input.released_key_value();
-                            // spdlog::info("\treleased key: {:x}", (uint8_t)
-                            // released_key);
-                            _memory.v_reg(x, (uint8_t)released_key);
+                            // spdlog::info("\treleased key: {:x}",
+                            // (std::uint8_t) released_key);
+                            _memory.v_reg(
+                                x, static_cast<std::uint8_t>(released_key));
                             _input.reset_key_stage();
                             // spdlog::info("\tpressed + released");
                         }
 
                     } else {
-                        throw std::runtime_error{
-                            "Bad 0xF??? instruction."};
+                        throw std::runtime_error{"Bad 0xF??? instruction."};
                     }
 
                     _memory.move_pc();
@@ -742,30 +749,35 @@ class Chippie {
     }
 
     Display& display() { return _display; }
+    const Display& display() const { return _display; }
 
     // for testing
     Memory& memory() { return _memory; }
+    const Memory& memory() const { return _memory; }
 
     Input& input() { return _input; }
+    const Input& input() const { return _input; }
 
-    uint16_t get_instruction() { return instruction_set; }
+    std::uint16_t get_instruction() const { return instruction_set; }
 
-    uint8_t get_first_half() { return first_half; }
+    std::uint8_t get_first_half() const { return first_half; }
 
-    uint8_t get_second_half() { return second_half; }
+    std::uint8_t get_second_half() const { return second_half; }
 
-    bool is_draw_instruction() {
-        const uint8_t command_nibble = (instruction_set & 0xF000) >> 12;
+    bool is_draw_instruction() const {
+        const std::uint8_t command_nibble = (instruction_set & 0xF000) >> 12;
         return instruction_set == 0x00E0 || command_nibble == 0xD;
     }
 
    private:
-    Display _display{1.0, BLACK, RED};  // graphics helpers
-    Memory _memory{};                   // internal chip8 memory
+    static constexpr std::size_t SPRITE_WIDTH = 8;  // pixels per sprite row
+
+    Display _display{1.0f, BLACK, RED};  // graphics helpers
+    Memory _memory{};                    // internal chip8 memory
     Input _input{};
-    uint16_t instruction_set;
-    uint8_t first_half;
-    uint8_t second_half;
+    std::uint16_t instruction_set;
+    std::uint8_t first_half;
+    std::uint8_t second_half;
     State _status = Chippie::State::RUNNING;  // Chippie core status
 
     std::string _error_message;

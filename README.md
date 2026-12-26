@@ -194,7 +194,7 @@ CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the
 
 ## Known limitations
 
-- SUPER-CHIP and XO-CHIP are not supported. An unsupported instruction can stall or close the emulator.
+- SUPER-CHIP and XO-CHIP are not supported. Most of their instructions stop the ROM and show an error on screen, but a few are misread or do nothing.
 - The unit tests don't yet cover individual instructions.
 
 ## Credits

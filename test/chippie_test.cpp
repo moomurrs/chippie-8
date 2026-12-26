@@ -3,16 +3,19 @@
 
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <string>
 
-void print_char_hex(uint8_t decimal) {
+void print_char_hex(std::uint8_t decimal) {
     std::cout << "byte: 0x" << std::setw(2) << std::setfill('0') << std::hex
               << std::uppercase << (0xFF & decimal) << std::dec << "\n";
 }
+
+constexpr auto ROM_START = static_cast<std::int32_t>(Memory::ROM_START);
 
 TEST_CASE("memory ram test") {
     Chippie chippie{};
@@ -23,10 +26,10 @@ TEST_CASE("memory ram test") {
 
     // check if the 2nd byte in ram matches rom hex 0XE0
     // check if the 2nd byte in ram matches rom hex 0XE0
-    REQUIRE(chippie.memory().ram(Memory::ROM_START + 1) == 0xE0);
+    REQUIRE(chippie.memory().ram(ROM_START + 1) == 0xE0);
 
     // check if the last byte in ram matches last rom byte
-    REQUIRE(chippie.memory().ram(Memory::ROM_START + 259) == 0x70);
+    REQUIRE(chippie.memory().ram(ROM_START + 259) == 0x70);
 
     // manually erase all memory
     chippie.memory().erase_memory(true);
@@ -99,5 +102,3 @@ TEST_CASE("font Test") {
     REQUIRE_THROWS(chippie.memory().font_byte(-1));
     REQUIRE_THROWS(chippie.memory().font_byte(80));
 }
-
-TEST_CASE("Corax test") { Chippie chippie{}; }

@@ -14,8 +14,8 @@ extern "C" {
 
 #include <spdlog/spdlog.h>
 
+#include <cstddef>
 #include <filesystem>
-#include <iostream>
 #include <string>
 namespace fs = std::filesystem;
 
@@ -23,6 +23,7 @@ namespace fs = std::filesystem;
 
 constexpr auto SCREEN_WIDTH = 850;
 constexpr auto SCREEN_HEIGHT = 550;
+constexpr std::size_t INSTRUCTIONS_PER_FRAME = 10;  // 600 Hz at 60 frames
 
 // titled box with word-wrapped text, outlined in red while there is an error;
 // raygui styles are global, so restore them
@@ -64,7 +65,7 @@ int main() {
     // roms/ sits next to the program
     const fs::path roms_path = fs::path(GetApplicationDirectory()) / "roms";
     std::string file_qualified_path = (roms_path / default_rom).string();
-    std::string rom_text = default_rom;                          // default rom
+    std::string rom_text = default_rom;  // default rom
 
     Chippie chippie{};
     chippie.try_load_rom(file_qualified_path.c_str());
@@ -76,6 +77,10 @@ int main() {
     int step_x = chippie.display().left_pixel(toggle_x + 120);
     int step_y = chippie.display().bottom_pixel(10);
     int step_width = 90;
+
+    const Rectangle step_button = {static_cast<float>(step_x),
+                                   static_cast<float>(step_y),
+                                   static_cast<float>(step_width), 30.0f};
 
     int op_text_x = step_x + 100;
     int op_text_y = step_y;
@@ -90,10 +95,11 @@ int main() {
     int rom_text_size = 25;
 
     // to the right of the status line, filling the rest of the width
-    const float message_x =
-        status_text_x + MeasureText("Status : RUNNING", status_text_size) + 30;
-    const Rectangle message_box = {message_x, status_text_y - 22.0f,
-                                   SCREEN_WIDTH - message_x - 20, 72.0f};
+    const float message_x = static_cast<float>(
+        status_text_x + MeasureText("Status : RUNNING", status_text_size) + 30);
+    const Rectangle message_box = {
+        message_x, static_cast<float>(status_text_y - 22),
+        static_cast<float>(SCREEN_WIDTH - 20) - message_x, 72.0f};
 
     GuiWindowFileDialogState fileDialogState =
         InitGuiWindowFileDialog(roms_path.string().c_str());
@@ -101,7 +107,6 @@ int main() {
     // list only .ch8 files (folders still show, so you can browse)
     TextCopy(fileDialogState.filterExt, ".ch8");
 
-    bool exitWindow = false;
     // chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
     // chippie.memory().ram(0x1FF) = 1; // force input
 
@@ -115,8 +120,6 @@ int main() {
 
     // game loop
     while (!WindowShouldClose()) {
-        exitWindow = WindowShouldClose();
-
         if (fileDialogState.SelectFilePressed) {
             // Load ROM file (if supported extension)
             if (IsFileExtension(fileDialogState.fileNameText, ".ch8")) {
@@ -143,24 +146,23 @@ int main() {
         GuiSetState(STATE_NORMAL);  // always draw toggle
         // get current state of toggle
         GuiToggleSlider(
-            {(float)chippie.display().left_pixel(20),
-             (float)chippie.display().bottom_pixel(10), 90.0f, 30.0f},
+            {static_cast<float>(toggle_x), static_cast<float>(toggle_y),
+             static_cast<float>(toggle_width), 30.0f},
             "RUN;HALT", &halt_program);
-        chippie.set_halted(halt_program);
+        chippie.set_halted(halt_program != 0);
 
         // execute opcode if toggle slider is ON
         if (!halt_program) {
             // resume program normally
             // draw disable step button
             GuiSetState(STATE_DISABLED);
-            GuiButton({(float)step_x, (float)step_y, (float)step_width, 30.0f},
-                      "Step Forward");
+            GuiButton(step_button, "Step Forward");
 
             double deltaTime = GetFrameTime();
             accumDelta += deltaTime;
 
             // clamp accumDelta
-            if (accumDelta >= 0.1) {
+            if (accumDelta >= maxAccumDelta) {
                 accumDelta = maxAccumDelta;
             }
 
@@ -171,7 +173,7 @@ int main() {
             while (accumDelta >= timerTick) {
                 accumDelta -= timerTick;
                 // tickCount++;
-                for (size_t i = 0; i < 10; i++) {
+                for (std::size_t i = 0; i < INSTRUCTIONS_PER_FRAME; i++) {
                     // execute instruction
                     chippie.fetch();
                     chippie.decode_execute_opcode();
@@ -194,9 +196,7 @@ int main() {
             // enable step-forward
             GuiSetState(STATE_NORMAL);
             // get current state of button
-            step_forward = GuiButton(
-                {(float)step_x, (float)step_y, (float)step_width, 30.0f},
-                "Step Forward");
+            step_forward = GuiButton(step_button, "Step Forward");
 
             DrawText(
                 TextFormat("next opcode: 0x%04x", chippie.get_instruction()),
