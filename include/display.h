@@ -67,16 +67,13 @@ class Display {
     PixelBuffer& pixels() { return pixel_buffer; }
     const PixelBuffer& pixels() const { return pixel_buffer; }
 
-    // get bottom of pixel of screen
-    int bottom_pixel(int offset) const {
-        constexpr int rows = static_cast<int>(HEIGHT);
-        return static_cast<int>(static_cast<float>(height_offset) +
-                                pixel_height * static_cast<float>(rows) +
-                                static_cast<float>(padding * rows + offset));
+    // size of the area render() draws into
+    int width_pixels() const {
+        return static_cast<int>(pixel_width) * static_cast<int>(WIDTH);
     }
-
-    // get left most pixel side of screen
-    int left_pixel(int offset) const { return offset; }
+    int height_pixels() const {
+        return static_cast<int>(pixel_height) * static_cast<int>(HEIGHT);
+    }
 
    private:
     // draw the screen block at column x, row y
@@ -97,8 +94,8 @@ class Display {
 
     const int padding = 0;  // spacing between pixel blocks
 
-    const int height_offset = 20;
-    const int width_offset = 20;
+    const int height_offset = 0;
+    const int width_offset = 0;
 
     const float pixel_height = 10 * magnifier;
     const float pixel_width = 10 * magnifier;

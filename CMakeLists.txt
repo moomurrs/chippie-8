@@ -107,10 +107,15 @@ if(MSVC)
     target_link_options(chippie-8 PRIVATE /ENTRY:mainCRTStartup)
 endif()
 
-# Copy the ROMs next to the program
+# Copy the ROMs and the UI fonts (bundled with Dear ImGui) next to the program
 add_custom_target(copy_assets
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${PROJECT_SOURCE_DIR}/roms" "${PROJECT_BINARY_DIR}/bin/roms"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_BINARY_DIR}/bin/fonts"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf"
+        "${imgui_SOURCE_DIR}/misc/fonts/Cousine-Regular.ttf"
+        "${PROJECT_BINARY_DIR}/bin/fonts"
     VERBATIM
 )
 add_dependencies(chippie-8 copy_assets)
