@@ -9,11 +9,13 @@
 #include <imgui_toggle.h>
 #include <raylib.h>
 #include <rlImGui.h>
+#include <rlImGuiColors.h>
 #include <spdlog/spdlog.h>
 
-#include <cassert>
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <string>
 
@@ -22,77 +24,167 @@
 // clang-format on
 
 #include "../include/chippie.h"
+#include "../include/theme.h"
 
 namespace fs = std::filesystem;
 
-constexpr auto SCREEN_WIDTH = 850;
-constexpr auto SCREEN_HEIGHT = 550;
+constexpr int WINDOW_WIDTH = 1140;
+constexpr int WINDOW_HEIGHT = 560;
+constexpr int MIN_WINDOW_WIDTH = 900;
+constexpr int MIN_WINDOW_HEIGHT = 520;
 constexpr std::size_t INSTRUCTIONS_PER_FRAME = 10;  // 600 Hz at 60 frames
-constexpr float UI_FONT_SIZE = 16.0f;
-constexpr float CONTROL_HEIGHT = 30.0f;
+constexpr float SIDEBAR_WIDTH = 300.0f;
+constexpr float PANEL_GAP = 10.0f;
+constexpr float CONTROL_HEIGHT = 36.0f;
 
-// Pick the scalable font explicitly. AddFontDefault(), which rlImGui would
-// call, chooses by display scale before the scale is known, and ImGui asserts
-// if the choice would differ on the first frames (as on a high DPI display)
-static void load_fonts() {
-    ImFontConfig config;
-    config.SizePixels = 13.0f;  // matches the icon font rlImGui merges in
-    ImGui::GetIO().Fonts->AddFontDefaultVector(&config);
+// a titled window pinned in place; pair with ImGui::End()
+static void begin_panel(const char* title, ImVec2 position, ImVec2 size) {
+    ImGui::SetNextWindowPos(position);
+    ImGui::SetNextWindowSize(size);  // a zero height fits the contents
+    ImGui::Begin(title, nullptr,
+                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                     ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_NoSavedSettings);
 }
 
-// borderless, see-through window that places widgets at a fixed spot over the
-// raylib drawing; pair with end_overlay()
-static void begin_overlay(const char* name, float x, float y) {
-    ImGui::SetNextWindowPos({x, y});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0f, 0.0f});
-    ImGui::Begin(name, nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
-                     ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_AlwaysAutoResize |
-                     ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PopStyleVar();
+static void draw_menu_bar(ImGui::FileBrowser& file_dialog) {
+    if (!ImGui::BeginMainMenuBar()) {
+        return;
+    }
+    ImGui::TextColored(theme::ACCENT, "CHIPPIE-8");
+    ImGui::Spacing();
+
+    if (ImGui::BeginMenu("File")) {
+        if (ImGui::MenuItem(ICON_FA_FOLDER_OPEN "  Open ROM...")) {
+            file_dialog.Open();
+        }
+        ImGui::EndMenu();
+    }
+
+    const char* credit = "Made by Murun";
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() -
+                         ImGui::CalcTextSize(credit).x - PANEL_GAP);
+    ImGui::TextDisabled("%s", credit);
+    ImGui::EndMainMenuBar();
 }
 
-static void end_overlay() { ImGui::End(); }
+// the CHIP-8 screen, as large as fits in whole multiples of 64x32 so that every
+// pixel comes out the same size
+static void draw_display_panel(const RenderTexture2D& screen, ImVec2 position,
+                               ImVec2 size) {
+    begin_panel("DISPLAY", position, size);
 
-// titled box with word-wrapped text, outlined in red while there is an error
-static void draw_message_box(Rectangle bounds, const std::string& message) {
-    const ImVec4 red = {0.90f, 0.16f, 0.22f, 1.0f};
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 area = ImGui::GetContentRegionAvail();
+    const float caption_height = ImGui::GetTextLineHeightWithSpacing();
 
-    ImGui::SetNextWindowPos({bounds.x, bounds.y});
-    ImGui::SetNextWindowSize({bounds.width, bounds.height});
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, {0.0f, 0.0f, 0.0f, 0.0f});
-    ImGui::PushStyleColor(
-        ImGuiCol_Border,
-        message.empty() ? ImGui::GetStyleColorVec4(ImGuiCol_Border) : red);
-    // tight padding, so two lines of text fit without a scrollbar
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {8.0f, 4.0f});
-    ImGui::Begin("##message", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                     ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SeparatorText("Message");
-    ImGui::PushStyleColor(ImGuiCol_Text, red);
-    ImGui::TextWrapped("%s", message.c_str());
-    ImGui::PopStyleColor();
+    const float scale = std::max(
+        1.0f,
+        std::floor(std::min(
+            area.x / static_cast<float>(Display::WIDTH),
+            (area.y - caption_height) / static_cast<float>(Display::HEIGHT))));
+    const ImVec2 image = {scale * static_cast<float>(Display::WIDTH),
+                          scale * static_cast<float>(Display::HEIGHT)};
+    const ImVec2 corner = {
+        std::floor(origin.x + (area.x - image.x) / 2.0f),
+        std::floor(origin.y + (area.y - caption_height - image.y) / 2.0f)};
+
+    ImGui::SetCursorScreenPos(corner);
+    // a negative source height flips the render texture the right way up
+    rlImGuiImageRect(&screen.texture, static_cast<int>(image.x),
+                     static_cast<int>(image.y),
+                     {0.0f, 0.0f, static_cast<float>(screen.texture.width),
+                      -static_cast<float>(screen.texture.height)});
+    ImGui::GetWindowDrawList()->AddRect(
+        {corner.x - 1.0f, corner.y - 1.0f},
+        {corner.x + image.x + 1.0f, corner.y + image.y + 1.0f},
+        ImGui::GetColorU32(ImGuiCol_Border));
+
+    const char* caption = "64 x 32 pixels  |  600 Hz CPU  |  60 Hz timers";
+    ImGui::SetCursorScreenPos(
+        {origin.x + (area.x - ImGui::CalcTextSize(caption).x) / 2.0f,
+         origin.y + area.y - ImGui::GetTextLineHeight()});
+    ImGui::TextDisabled("%s", caption);
+
     ImGui::End();
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor(2);
+}
+
+static ImVec4 state_color(Chippie::State state) {
+    switch (state) {
+        case Chippie::State::RUNNING:
+            return theme::GOOD;
+        case Chippie::State::HALTED:
+            return theme::WARNING;
+        default:
+            return theme::BAD;
+    }
+}
+
+// emulator state, loaded ROM, next opcode and any error
+static void draw_status_panel(const Chippie& chippie,
+                              const std::string& rom_name, bool running,
+                              ImVec2 position, ImVec2 size) {
+    const bool has_error = !chippie.error_message().empty();
+
+    // outlined in red while there is an error
+    ImGui::PushStyleColor(ImGuiCol_Border,
+                          has_error ? theme::BAD : theme::BORDER);
+    begin_panel("STATUS", position, size);
+    ImGui::PopStyleColor();
+
+    ImGui::TextDisabled("State");
+    const ImVec4 color = state_color(chippie.status());
+    const ImVec2 cursor = ImGui::GetCursorScreenPos();
+    const float line = ImGui::GetTextLineHeight();
+    ImGui::GetWindowDrawList()->AddCircleFilled(
+        {cursor.x + 5.0f, cursor.y + line / 2.0f}, 5.0f,
+        ImGui::GetColorU32(color));
+    ImGui::SetCursorScreenPos({cursor.x + 18.0f, cursor.y});
+    ImGui::TextColored(color, "%s", chippie.status_name());
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("ROM");
+    ImGui::TextWrapped("%s", rom_name.c_str());
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("Next opcode");
+    ImGui::PushFont(theme::mono_font, 0.0f);
+    // only shown while halted, as it changes too fast to read while running
+    if (running) {
+        ImGui::TextDisabled("0x----");
+    } else {
+        ImGui::TextColored(theme::WARNING, "0x%04x", chippie.get_instruction());
+    }
+    ImGui::PopFont();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Messages");
+    if (has_error) {
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::BAD);
+        ImGui::TextWrapped("%s", chippie.error_message().c_str());
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::TextDisabled("No errors");
+    }
+
+    ImGui::End();
 }
 
 int main() {
     // Tell the window to use vsync and work on high DPI displays
-    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI |
+                   FLAG_WINDOW_RESIZABLE);
 
     // Create the window and OpenGL context
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
+    InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Chippie-8");
+    SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     spdlog::set_level(spdlog::level::err);
 
     // Set up Dear ImGui on top of raylib
-    rlImGuiSetLoadFontsCallback(load_fonts);
+    rlImGuiSetLoadFontsCallback(theme::load_fonts);
     rlImGuiSetup(true);                    // dark theme
     ImGui::GetIO().IniFilename = nullptr;  // don't write imgui.ini
-    ImGui::GetStyle().FontSizeBase = UI_FONT_SIZE;
+    theme::apply_style();
 
     // name and fully-qualified path of rom file
     std::string default_rom = "Brix_Gustafsson_1990.ch8";
@@ -103,36 +195,17 @@ int main() {
     Chippie chippie{};
     chippie.try_load_rom(roms_path / default_rom);
 
-    int toggle_x = chippie.display().left_pixel(20);
-    int toggle_y = chippie.display().bottom_pixel(10);
-
-    int step_x = chippie.display().left_pixel(toggle_x + 120);
-    int step_y = chippie.display().bottom_pixel(10);
-    int step_width = 110;
-
-    int op_text_x = step_x + step_width + 10;
-    int op_text_y = step_y;
-    int op_text_size = 25;
-
-    int status_text_x = toggle_x;
-    int status_text_y = SCREEN_HEIGHT - 100;
-    int status_text_size = 30;
-
-    int rom_text_x = status_text_x;
-    int rom_text_y = status_text_y + 50;
-    int rom_text_size = 25;
-
-    // to the right of the status line, filling the rest of the width
-    const float message_x = static_cast<float>(
-        status_text_x + MeasureText("Status : RUNNING", status_text_size) + 30);
-    const Rectangle message_box = {
-        message_x, static_cast<float>(status_text_y - 22),
-        static_cast<float>(SCREEN_WIDTH - 20) - message_x, 72.0f};
+    // the CHIP-8 screen is drawn here, then shown inside the display panel
+    const RenderTexture2D screen = LoadRenderTexture(
+        chippie.display().width_pixels(), chippie.display().height_pixels());
 
     // starts in roms/; unreadable entries are skipped rather than thrown
     ImGui::FileBrowser file_dialog{ImGuiFileBrowserFlags_SkipItemsCausingError,
                                    roms_path};
     file_dialog.SetTitle("Open ROM");
+    file_dialog.SetWindowSize(700, 420);
+    file_dialog.SetWindowPos((WINDOW_WIDTH - 700) / 2,
+                             (WINDOW_HEIGHT - 420) / 2);
     // list only .ch8 files (folders still show, so you can browse); matching
     // is case-sensitive outside Windows
     file_dialog.SetTypeFilters({".ch8", ".CH8"});
@@ -159,33 +232,38 @@ int main() {
         }
 
         BeginDrawing();
-        ClearBackground(DARKGRAY);
+        ClearBackground(rlImGuiColors::Convert(theme::BACKGROUND));
         rlImGuiBegin();  // widgets are drawn on top at rlImGuiEnd()
 
         // load next instruction into memory
         chippie.fetch();
 
-        // run/halt toggle, padded to the same height as the buttons
-        begin_overlay("##run_halt", static_cast<float>(toggle_x),
-                      static_cast<float>(toggle_y));
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                            {4.0f, (CONTROL_HEIGHT - UI_FONT_SIZE) / 2.0f});
+        draw_menu_bar(file_dialog);
+
+        // display on the left, controls above status on the right
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        const ImVec2 origin = {viewport->WorkPos.x + PANEL_GAP,
+                               viewport->WorkPos.y + PANEL_GAP};
+        const float height = viewport->WorkSize.y - 2.0f * PANEL_GAP;
+        const float display_width =
+            viewport->WorkSize.x - SIDEBAR_WIDTH - 3.0f * PANEL_GAP;
+        const float sidebar_x = origin.x + display_width + PANEL_GAP;
+
+        begin_panel("CONTROLS", {sidebar_x, origin.y}, {SIDEBAR_WIDTH, 0.0f});
         // the label shows the state; the part after ### keeps the widget's ID
         // the same when it changes
         ImGui::Toggle(running ? "RUN###run_halt" : "HALT###run_halt", &running,
                       ImGuiToggleFlags_Animated);
-        ImGui::PopStyleVar();
-        end_overlay();
         chippie.set_halted(!running);
 
         // step button, only usable while halted
-        begin_overlay("##step", static_cast<float>(step_x),
-                      static_cast<float>(step_y));
         ImGui::BeginDisabled(running);
-        const bool step_forward = ImGui::Button(
-            "Step Forward", {static_cast<float>(step_width), CONTROL_HEIGHT});
+        const bool step_forward =
+            ImGui::Button(ICON_FA_FORWARD_STEP "  Step Forward",
+                          {-FLT_MIN, CONTROL_HEIGHT});
         ImGui::EndDisabled();
-        end_overlay();
+        const float controls_height = ImGui::GetWindowHeight();
+        ImGui::End();
 
         // execute opcode if toggle is on RUN
         if (running) {
@@ -219,16 +297,8 @@ int main() {
                 // update clocks
                 chippie.tick();
             }
-            DrawText("next opcode: 0x----", op_text_x, op_text_y, op_text_size,
-                     GRAY);
-            // DrawText(TextFormat("Status : %s", status.c_str()),
-            // status_text_x, status_text_y, status_text_size, GREEN);
         } else {
             // program halted
-            DrawText(
-                TextFormat("next opcode: 0x%04x", chippie.get_instruction()),
-                op_text_x, op_text_y, op_text_size, ORANGE);
-
             if (step_forward) {
                 // execute instruction
                 chippie.decode_execute_opcode();
@@ -236,26 +306,17 @@ int main() {
                 chippie.tick();
             }
         }
-        const Color status_color =
-            chippie.status() == Chippie::State::ERROR ? RED : GREEN;
-        DrawText(TextFormat("Status : %s", chippie.status_name()),
-                 status_text_x, status_text_y, status_text_size, status_color);
-        DrawText(TextFormat("ROM : %s", rom_text.c_str()), rom_text_x,
-                 rom_text_y, rom_text_size, SKYBLUE);
-        DrawText("Made by Murun", SCREEN_WIDTH - 175, SCREEN_HEIGHT - 25, 20,
-                 MAROON);
-
+        BeginTextureMode(screen);
         chippie.display().render();
+        EndTextureMode();
 
-        draw_message_box(message_box, chippie.error_message());
+        draw_display_panel(screen, origin, {display_width, height});
+        draw_status_panel(
+            chippie, rom_text, running,
+            {sidebar_x, origin.y + controls_height + PANEL_GAP},
+            {SIDEBAR_WIDTH, height - controls_height - PANEL_GAP});
 
-        // load button and the (modal) dialog it opens
-        begin_overlay("##open_rom", 20.0f, 20.0f);
-        if (ImGui::Button(ICON_FA_FOLDER_OPEN " Open ROM",
-                          {140.0f, CONTROL_HEIGHT})) {
-            file_dialog.Open();
-        }
-        end_overlay();
+        // the (modal) dialog opened from the File menu
         file_dialog.Display();
 
         // end frame
@@ -264,6 +325,7 @@ int main() {
     }
 
     // destroy the UI, then the window and the OpenGL context
+    UnloadRenderTexture(screen);
     rlImGuiShutdown();
     CloseWindow();
     return 0;

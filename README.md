@@ -11,9 +11,10 @@ CHIP-8 is a small virtual machine from the 1970s, used to write games for early 
 - All the original CHIP-8 instructions except `0NNN`, which calls native machine code
 - 64×32 monochrome display, keypad input, delay and sound timers, and a beep
 - Chippie-8 runs at 600 Hz. The delay and sound timers count down at 60 Hz. Neither depends on your display's refresh rate.
-- **Open ROM** file browser for loading any `.ch8` file
+- Separate display, controls and status panels that resize with the window
+- **File > Open ROM** file browser for loading any `.ch8` file
 - **Run / Halt** switch to pause the program
-- **Step Forward** to run one instruction at a time while halted, with the next opcode shown on screen
+- **Step Forward** to run one instruction at a time while halted, with the next opcode shown in the status panel
 - Unit tests for the emulator's memory, registers, stack, fonts and ROM loading
 
 ## Controls
@@ -102,7 +103,7 @@ For rebuilding from scratch to avoid stale binaries:
 cmake --build out --config Release --clean-first
 ```
 
-The program is written to `out/bin/`, next to a copy of the `roms` folder. The beep is built into the program. To share a build, copy the whole `out/bin` folder.
+The program is written to `out/bin/`, next to a copy of the `roms` folder and the UI fonts (`fonts`: Roboto, Apache 2.0, and Cousine, SIL OFL 1.1). The beep is built into the program. To share a build, copy the whole `out/bin` folder.
 
 For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
 
@@ -153,7 +154,7 @@ Ubuntu and macOS:
 (cd test && ../out/chippie_test)
 ```
 
-The `test` folder also has ROMs that exercise specific instructions and behaviours. Load them with **Open ROM** to check them by eye.
+The `test` folder also has ROMs that exercise specific instructions and behaviours. Load them with **File > Open ROM** to check them by eye.
 
 ## Development with VSCode
 
@@ -177,7 +178,8 @@ Then create the CMake preset in VSCode:
 | Display | [`include/display.h`](include/display.h) | 64×32 pixel buffer, drawn with raylib |
 | Beeper | [`include/beeper.h`](include/beeper.h) | Plays the beep via raylib |
 | Input | [`include/input.h`](include/input.h) | Maps the keyboard to the CHIP-8 keypad |
-| Window and controls | [`src/main.cpp`](src/main.cpp) | Main loop and on-screen controls |
+| Window and panels | [`src/main.cpp`](src/main.cpp) | Main loop, menu bar and panels |
+| Theme | [`include/theme.h`](include/theme.h) | UI colors, fonts and spacing |
 
 Programs are loaded at address `0x200`, and the built-in font for the characters `0`–`F` sits at `0x050`.
 
