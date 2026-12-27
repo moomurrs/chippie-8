@@ -5,51 +5,79 @@
 #define NOMINMAX
 #endif
 
-#include "raylib.h"
-
-extern "C" {
-#include "gui_window_file_dialog.h"
-#include "raygui.h"
-}
-
+#include <imgui.h>
+#include <imgui_toggle.h>
+#include <raylib.h>
+#include <rlImGui.h>
 #include <spdlog/spdlog.h>
 
+#include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
-namespace fs = std::filesystem;
+
+// clang-format off: sorting would move this above imgui.h, which it needs first
+#include <imfilebrowser.h>
+// clang-format on
 
 #include "../include/chippie.h"
+
+namespace fs = std::filesystem;
 
 constexpr auto SCREEN_WIDTH = 850;
 constexpr auto SCREEN_HEIGHT = 550;
 constexpr std::size_t INSTRUCTIONS_PER_FRAME = 10;  // 600 Hz at 60 frames
+constexpr float UI_FONT_SIZE = 16.0f;
+constexpr float CONTROL_HEIGHT = 30.0f;
 
-// titled box with word-wrapped text, outlined in red while there is an error;
-// raygui styles are global, so restore them
-static void draw_message_box(Rectangle bounds, const char* message) {
-    const int size = GuiGetStyle(DEFAULT, TEXT_SIZE);
-    const int line_color = GuiGetStyle(DEFAULT, LINE_COLOR);
-    const int text_color = GuiGetStyle(LABEL, TEXT_COLOR_NORMAL);
+// Pick the scalable font explicitly. AddFontDefault(), which rlImGui would
+// call, chooses by display scale before the scale is known, and ImGui asserts
+// if the choice would differ on the first frames (as on a high DPI display)
+static void load_fonts() {
+    ImFontConfig config;
+    config.SizePixels = 13.0f;  // matches the icon font rlImGui merges in
+    ImGui::GetIO().Fonts->AddFontDefaultVector(&config);
+}
 
-    GuiSetStyle(DEFAULT, TEXT_SIZE, 20);
-    if (message[0] != '\0') {
-        GuiSetStyle(DEFAULT, LINE_COLOR, ColorToInt(RED));
-    }
-    GuiGroupBox(bounds, "Message");
+// borderless, see-through window that places widgets at a fixed spot over the
+// raylib drawing; pair with end_overlay()
+static void begin_overlay(const char* name, float x, float y) {
+    ImGui::SetNextWindowPos({x, y});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0f, 0.0f});
+    ImGui::Begin(name, nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+                     ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar();
+}
 
-    GuiSetStyle(DEFAULT, TEXT_WRAP_MODE, TEXT_WRAP_WORD);
-    GuiSetStyle(DEFAULT, TEXT_ALIGNMENT_VERTICAL, TEXT_ALIGN_TOP);
-    GuiSetStyle(LABEL, TEXT_COLOR_NORMAL, ColorToInt(RED));
-    GuiLabel(
-        {bounds.x + 8, bounds.y + 14, bounds.width - 16, bounds.height - 18},
-        message);
+static void end_overlay() { ImGui::End(); }
 
-    GuiSetStyle(DEFAULT, TEXT_SIZE, size);
-    GuiSetStyle(DEFAULT, LINE_COLOR, line_color);
-    GuiSetStyle(DEFAULT, TEXT_WRAP_MODE, TEXT_WRAP_NONE);
-    GuiSetStyle(DEFAULT, TEXT_ALIGNMENT_VERTICAL, TEXT_ALIGN_MIDDLE);
-    GuiSetStyle(LABEL, TEXT_COLOR_NORMAL, text_color);
+// titled box with word-wrapped text, outlined in red while there is an error
+static void draw_message_box(Rectangle bounds, const std::string& message) {
+    const ImVec4 red = {0.90f, 0.16f, 0.22f, 1.0f};
+
+    ImGui::SetNextWindowPos({bounds.x, bounds.y});
+    ImGui::SetNextWindowSize({bounds.width, bounds.height});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, {0.0f, 0.0f, 0.0f, 0.0f});
+    ImGui::PushStyleColor(
+        ImGuiCol_Border,
+        message.empty() ? ImGui::GetStyleColorVec4(ImGuiCol_Border) : red);
+    // tight padding, so two lines of text fit without a scrollbar
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {8.0f, 4.0f});
+    ImGui::Begin("##message", nullptr,
+                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_NoSavedSettings);
+    ImGui::SeparatorText("Message");
+    ImGui::PushStyleColor(ImGuiCol_Text, red);
+    ImGui::TextWrapped("%s", message.c_str());
+    ImGui::PopStyleColor();
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(2);
 }
 
 int main() {
@@ -60,29 +88,29 @@ int main() {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Chippie-8");
     spdlog::set_level(spdlog::level::err);
 
+    // Set up Dear ImGui on top of raylib
+    rlImGuiSetLoadFontsCallback(load_fonts);
+    rlImGuiSetup(true);                    // dark theme
+    ImGui::GetIO().IniFilename = nullptr;  // don't write imgui.ini
+    ImGui::GetStyle().FontSizeBase = UI_FONT_SIZE;
+
     // name and fully-qualified path of rom file
     std::string default_rom = "Brix_Gustafsson_1990.ch8";
     // roms/ sits next to the program
     const fs::path roms_path = fs::path(GetApplicationDirectory()) / "roms";
-    std::string file_qualified_path = (roms_path / default_rom).string();
     std::string rom_text = default_rom;  // default rom
 
     Chippie chippie{};
-    chippie.try_load_rom(file_qualified_path.c_str());
+    chippie.try_load_rom(roms_path / default_rom);
 
     int toggle_x = chippie.display().left_pixel(20);
     int toggle_y = chippie.display().bottom_pixel(10);
-    int toggle_width = 90;
 
     int step_x = chippie.display().left_pixel(toggle_x + 120);
     int step_y = chippie.display().bottom_pixel(10);
-    int step_width = 90;
+    int step_width = 110;
 
-    const Rectangle step_button = {static_cast<float>(step_x),
-                                   static_cast<float>(step_y),
-                                   static_cast<float>(step_width), 30.0f};
-
-    int op_text_x = step_x + 100;
+    int op_text_x = step_x + step_width + 10;
     int op_text_y = step_y;
     int op_text_size = 25;
 
@@ -101,17 +129,18 @@ int main() {
         message_x, static_cast<float>(status_text_y - 22),
         static_cast<float>(SCREEN_WIDTH - 20) - message_x, 72.0f};
 
-    GuiWindowFileDialogState fileDialogState =
-        InitGuiWindowFileDialog(roms_path.string().c_str());
-
-    // list only .ch8 files (folders still show, so you can browse)
-    TextCopy(fileDialogState.filterExt, ".ch8");
+    // starts in roms/; unreadable entries are skipped rather than thrown
+    ImGui::FileBrowser file_dialog{ImGuiFileBrowserFlags_SkipItemsCausingError,
+                                   roms_path};
+    file_dialog.SetTitle("Open ROM");
+    // list only .ch8 files (folders still show, so you can browse); matching
+    // is case-sensitive outside Windows
+    file_dialog.SetTypeFilters({".ch8", ".CH8"});
 
     // chippie.load_rom_to_ram("../test/1-chip8-logo.ch8");
     // chippie.memory().ram(0x1FF) = 1; // force input
 
-    int halt_program = 0;
-    bool step_forward = false;
+    bool running = true;  // state of the RUN/HALT toggle
 
     // timer/frequency variables
     const double timerTick = 1.0 / 60.0;  // 60Hz heartbeat
@@ -120,44 +149,47 @@ int main() {
 
     // game loop
     while (!WindowShouldClose()) {
-        if (fileDialogState.SelectFilePressed) {
-            // Load ROM file (if supported extension)
-            if (IsFileExtension(fileDialogState.fileNameText, ".ch8")) {
-                // grab rom's fully-qualified path + name, using the
-                // platform-specific path separator
-                fs::path fullPath = fs::path(fileDialogState.dirPathText) /
-                                    fileDialogState.fileNameText;
-                file_qualified_path =
-                    TextFormat("%s", fullPath.string().c_str());
-                // load rom into ram
-                if (chippie.try_load_rom(file_qualified_path.c_str())) {
-                    rom_text = fileDialogState.fileNameText;
-                }
+        if (file_dialog.HasSelected()) {
+            const fs::path rom_path = file_dialog.GetSelected();
+            // load rom into ram
+            if (chippie.try_load_rom(rom_path)) {
+                rom_text = rom_path.filename().u8string();
             }
-            fileDialogState.SelectFilePressed = false;
+            file_dialog.ClearSelected();
         }
 
         BeginDrawing();
         ClearBackground(DARKGRAY);
+        rlImGuiBegin();  // widgets are drawn on top at rlImGuiEnd()
 
         // load next instruction into memory
         chippie.fetch();
 
-        GuiSetState(STATE_NORMAL);  // always draw toggle
-        // get current state of toggle
-        GuiToggleSlider(
-            {static_cast<float>(toggle_x), static_cast<float>(toggle_y),
-             static_cast<float>(toggle_width), 30.0f},
-            "RUN;HALT", &halt_program);
-        chippie.set_halted(halt_program != 0);
+        // run/halt toggle, padded to the same height as the buttons
+        begin_overlay("##run_halt", static_cast<float>(toggle_x),
+                      static_cast<float>(toggle_y));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                            {4.0f, (CONTROL_HEIGHT - UI_FONT_SIZE) / 2.0f});
+        // the label shows the state; the part after ### keeps the widget's ID
+        // the same when it changes
+        ImGui::Toggle(running ? "RUN###run_halt" : "HALT###run_halt", &running,
+                      ImGuiToggleFlags_Animated);
+        ImGui::PopStyleVar();
+        end_overlay();
+        chippie.set_halted(!running);
 
-        // execute opcode if toggle slider is ON
-        if (!halt_program) {
+        // step button, only usable while halted
+        begin_overlay("##step", static_cast<float>(step_x),
+                      static_cast<float>(step_y));
+        ImGui::BeginDisabled(running);
+        const bool step_forward = ImGui::Button(
+            "Step Forward", {static_cast<float>(step_width), CONTROL_HEIGHT});
+        ImGui::EndDisabled();
+        end_overlay();
+
+        // execute opcode if toggle is on RUN
+        if (running) {
             // resume program normally
-            // draw disable step button
-            GuiSetState(STATE_DISABLED);
-            GuiButton(step_button, "Step Forward");
-
             double deltaTime = GetFrameTime();
             accumDelta += deltaTime;
 
@@ -193,11 +225,6 @@ int main() {
             // status_text_x, status_text_y, status_text_size, GREEN);
         } else {
             // program halted
-            // enable step-forward
-            GuiSetState(STATE_NORMAL);
-            // get current state of button
-            step_forward = GuiButton(step_button, "Step Forward");
-
             DrawText(
                 TextFormat("next opcode: 0x%04x", chippie.get_instruction()),
                 op_text_x, op_text_y, op_text_size, ORANGE);
@@ -220,24 +247,24 @@ int main() {
 
         chippie.display().render();
 
-        GuiSetState(STATE_NORMAL);  // always draw load button
-        draw_message_box(message_box, chippie.error_message().c_str());
-        // raygui: controls drawing
-        //----------------------------------------------------------------------------------
-        if (fileDialogState.windowActive) GuiLock();
-        if (GuiButton({20.0f, 20.0f, 140.0f, 30.0f},
-                      GuiIconText(ICON_FILE_OPEN, "Open ROM")))
-            fileDialogState.windowActive = true;
-        GuiUnlock();
-        // GUI: Dialog Window
-        //--------------------------------------------------------------------------------
-        GuiWindowFileDialog(&fileDialogState);
+        draw_message_box(message_box, chippie.error_message());
+
+        // load button and the (modal) dialog it opens
+        begin_overlay("##open_rom", 20.0f, 20.0f);
+        if (ImGui::Button(ICON_FA_FOLDER_OPEN " Open ROM",
+                          {140.0f, CONTROL_HEIGHT})) {
+            file_dialog.Open();
+        }
+        end_overlay();
+        file_dialog.Display();
 
         // end frame
+        rlImGuiEnd();
         EndDrawing();
     }
 
-    // destroy the window and cleanup the OpenGL context
+    // destroy the UI, then the window and the OpenGL context
+    rlImGuiShutdown();
     CloseWindow();
     return 0;
 }

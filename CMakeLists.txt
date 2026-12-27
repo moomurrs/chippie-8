@@ -20,13 +20,30 @@ FetchContent_Declare(raylib
 )
 FetchContent_MakeAvailable(raylib)
 
-# raygui has no CMakeLists.txt, so this only downloads it
-FetchContent_Declare(raygui
-    URL https://github.com/raysan5/raygui/archive/refs/tags/5.0.tar.gz
-    URL_HASH SHA256=0f194c4a5e837c0930aca0b6315db45d00f76fa0052d841eea94598d390c39d6
+# Dear ImGui, rlImGui, imgui-filebrowser and imgui_toggle ship no CMakeLists.txt
+# that we use, so these only download them
+FetchContent_Declare(imgui
+    URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
+    URL_HASH SHA256=ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
-FetchContent_MakeAvailable(raygui)
+# rlImGui: the raylib backend for Dear ImGui
+FetchContent_Declare(rlimgui
+    URL https://github.com/raylib-extras/rlImGui/archive/5c17e70e98ae9f50ca94bdcad0e3b3536b46a203.tar.gz
+    URL_HASH SHA256=008e1f8012549c561ae00fce52a5b2c81e3d52604f270cd8ade9ee6d299a166d
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_Declare(imgui_filebrowser
+    URL https://github.com/AirGuanZ/imgui-filebrowser/archive/47a1884524d6a3df5d99f70ecc82e1ed0ccd26cf.tar.gz
+    URL_HASH SHA256=7499669c2e8302f276419fb67ab450aa8c7e7f516a44461d57a3eeb1bf134fac
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_Declare(imgui_toggle
+    URL https://github.com/cmdwtf/imgui_toggle/archive/7c8898099a7ed84946dcaefd910e2ef983494fa1.tar.gz
+    URL_HASH SHA256=206e97ec5de447da19fa3269d533951dc92603f875465696184ad806fc317b68
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(imgui rlimgui imgui_filebrowser imgui_toggle)
 
 FetchContent_Declare(spdlog
     URL https://github.com/gabime/spdlog/archive/refs/tags/v1.17.0.tar.gz
@@ -35,13 +52,24 @@ FetchContent_Declare(spdlog
 )
 FetchContent_MakeAvailable(spdlog)
 
-# raygui and the file dialog are compiled apart, without our warning flags
-add_library(raygui_impl STATIC src/gui_impl.c)
-target_include_directories(raygui_impl SYSTEM PUBLIC
-    "${raygui_SOURCE_DIR}/src"
-    "${raygui_SOURCE_DIR}/examples/custom_file_dialog"
+# The UI libraries are compiled apart, without our warning flags
+add_library(imgui_ui STATIC
+    "${imgui_SOURCE_DIR}/imgui.cpp"
+    "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${rlimgui_SOURCE_DIR}/rlImGui.cpp"
+    "${imgui_toggle_SOURCE_DIR}/imgui_toggle.cpp"
+    "${imgui_toggle_SOURCE_DIR}/imgui_toggle_palette.cpp"
+    "${imgui_toggle_SOURCE_DIR}/imgui_toggle_renderer.cpp"
 )
-target_link_libraries(raygui_impl PUBLIC raylib)
+target_include_directories(imgui_ui SYSTEM PUBLIC
+    "${imgui_SOURCE_DIR}"
+    "${rlimgui_SOURCE_DIR}"
+    "${imgui_filebrowser_SOURCE_DIR}"
+    "${imgui_toggle_SOURCE_DIR}"
+)
+target_link_libraries(imgui_ui PUBLIC raylib)
 
 # Settings shared by the emulator and the tests
 add_library(chippie_common INTERFACE)
@@ -61,7 +89,7 @@ endif()
 
 # ---- Emulator --------------------------------------------------------------
 add_executable(chippie-8 src/main.cpp)
-target_link_libraries(chippie-8 PRIVATE chippie_common raygui_impl)
+target_link_libraries(chippie-8 PRIVATE chippie_common imgui_ui)
 
 # Same output folder on every system and configuration
 set_target_properties(chippie-8 PROPERTIES

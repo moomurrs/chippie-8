@@ -45,7 +45,7 @@ All platforms need:
 - A C++17 compiler
 - CMake 3.21 or newer
 - Git, to clone the repository
-- An internet connection for the first configure, which downloads raylib 6.2, raygui 5.0, spdlog 1.17.0 and doctest 2.5.3
+- An internet connection for the first configure, which downloads raylib 6.2, Dear ImGui 1.93.1, rlImGui, imgui-filebrowser, imgui_toggle, spdlog 1.17.0 and doctest 2.5.3
 
 ### Windows 11
 
@@ -200,7 +200,10 @@ CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the
 
 ## Credits
 
-- [raylib](https://github.com/raysan5/raylib) and [raygui](https://github.com/raysan5/raygui) for graphics, audio, input and controls
+- [raylib](https://github.com/raysan5/raylib) for graphics, audio and input
+- [Dear ImGui](https://github.com/ocornut/imgui) for the on-screen controls, with [rlImGui](https://github.com/raylib-extras/rlImGui) connecting it to raylib
+- [imgui-filebrowser](https://github.com/AirGuanZ/imgui-filebrowser) for the **Open ROM** dialog
+- [imgui_toggle](https://github.com/cmdwtf/imgui_toggle) for the run/halt switch
 - [spdlog](https://github.com/gabime/spdlog) for logging
 - [doctest](https://github.com/doctest/doctest) for unit tests
 - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) for the numbered test ROMs
