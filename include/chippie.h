@@ -683,7 +683,7 @@ class Chippie {
     const std::string& error_message() const { return _error_message; }
 
     // load_rom_to_ram, but a bad file is reported instead of thrown
-    bool try_load_rom(const char* file_path) {
+    bool try_load_rom(const std::filesystem::path& file_path) {
         try {
             load_rom_to_ram(file_path);
             return true;
@@ -693,7 +693,7 @@ class Chippie {
         }
     }
 
-    void load_rom_to_ram(const char* file_path) {
+    void load_rom_to_ram(const std::filesystem::path& file_path) {
         spdlog::info("Loading into ram from rom.");
         _error_message.clear();
         if (this->_status == Chippie::State::ERROR) {
