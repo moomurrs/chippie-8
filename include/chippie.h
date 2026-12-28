@@ -76,7 +76,7 @@ class Chippie {
             const std::uint16_t pc = _memory.pc();
             first_half = _memory.ram(pc);
             second_half = _memory.ram(pc + 1);
-            spdlog::trace("-----------------------------");
+            spdlog::trace("-------------------------");
             spdlog::trace("first: 0x{:x}, second: 0x{:x}", first_half,
                           second_half);
             instruction_set =
