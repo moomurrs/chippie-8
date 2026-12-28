@@ -80,6 +80,25 @@ void draw_next_opcode(const Chippie& chippie, bool running) {
     ImGui::PopFont();
 }
 
+// "PAUSED" in the middle of the screen, on a dark box so that it stays
+// readable over lit pixels
+void draw_paused_label(ImVec2 corner, ImVec2 image) {
+    constexpr const char* LABEL = "PAUSED";
+    constexpr ImVec2 PADDING = {16.0f, 8.0f};
+
+    ImGui::PushFont(nullptr, theme::FONT_SIZE * 2.0f);
+    const ImVec2 size = ImGui::CalcTextSize(LABEL);
+    const ImVec2 position = {std::floor(corner.x + (image.x - size.x) / 2.0f),
+                             std::floor(corner.y + (image.y - size.y) / 2.0f)};
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    draw_list->AddRectFilled(
+        {position.x - PADDING.x, position.y - PADDING.y},
+        {position.x + size.x + PADDING.x, position.y + size.y + PADDING.y},
+        ImGui::GetColorU32(theme::rgb(0, 0, 0, 0.75f)), 6.0f);
+    draw_list->AddText(position, ImGui::GetColorU32(theme::WARNING), LABEL);
+    ImGui::PopFont();
+}
+
 // a box of log lines that fills the rest of the window
 void begin_log_box(const char* id) {
     ImGui::BeginChild(id, {0.0f, 0.0f}, ImGuiChildFlags_Borders);
@@ -233,7 +252,7 @@ Controls draw_controls_panel(bool& running, bool& flicker_free) {
 
 // the screen is as large as fits in whole multiples of 64x32, so that every
 // pixel comes out the same size
-void draw_display_panel(const RenderTexture2D& screen) {
+void draw_display_panel(const RenderTexture2D& screen, bool paused) {
     const Layout layout = current_layout();
     begin_panel("DISPLAY", layout.origin,
                 {layout.display_width, layout.height});
@@ -262,6 +281,9 @@ void draw_display_panel(const RenderTexture2D& screen) {
         {corner.x - 1.0f, corner.y - 1.0f},
         {corner.x + image.x + 1.0f, corner.y + image.y + 1.0f},
         ImGui::GetColorU32(ImGuiCol_Border));
+    if (paused) {
+        draw_paused_label(corner, image);
+    }
 
     const char* caption = "64 x 32 pixels  |  600 Hz CPU  |  60 Hz timers";
     ImGui::SetCursorScreenPos(
