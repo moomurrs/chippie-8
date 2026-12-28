@@ -80,6 +80,11 @@ foreach(dependency raylib spdlog)
     target_include_directories(chippie_common SYSTEM INTERFACE
         $<TARGET_PROPERTY:${dependency},INTERFACE_INCLUDE_DIRECTORIES>)
 endforeach()
+if(WIN32)
+    # Keep windows.h (pulled in by spdlog) from clashing with raylib names
+    target_compile_definitions(chippie_common INTERFACE
+        NOGDI NOUSER WIN32_LEAN_AND_MEAN NOMINMAX)
+endif()
 if(MSVC)
     target_compile_options(chippie_common INTERFACE /utf-8 /W4)
 else()
@@ -114,7 +119,7 @@ foreach(font Roboto-Medium Cousine-Regular)
 endforeach()
 
 # ---- Emulator --------------------------------------------------------------
-add_executable(chippie-8 src/main.cpp ${font_headers})
+add_executable(chippie-8 src/main.cpp src/ui.cpp ${font_headers})
 target_link_libraries(chippie-8 PRIVATE chippie_common imgui_ui)
 target_include_directories(chippie-8 SYSTEM PRIVATE "${font_header_dir}")
 
@@ -156,11 +161,6 @@ if(BUILD_TESTING)
     add_executable(chippie_test test/chippie_test.cpp)
     target_link_libraries(chippie_test PRIVATE chippie_common doctest::doctest)
     target_include_directories(chippie_test SYSTEM PRIVATE ${doctest_includes})
-    if(WIN32)
-        # Keep windows.h from clashing with raylib names, as src/main.cpp does
-        target_compile_definitions(chippie_test PRIVATE
-            NOGDI NOUSER WIN32_LEAN_AND_MEAN NOMINMAX)
-    endif()
     # The tests load ROMs by relative path
     add_test(NAME chippie_test COMMAND chippie_test
              WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/test")
