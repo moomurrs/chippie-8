@@ -80,6 +80,7 @@ int main() {
         ui::make_rom_dialog(roms_path, WINDOW_WIDTH, WINDOW_HEIGHT);
 
     bool running = true;         // state of the RUN/HALT toggle
+    bool flicker_free = true;    // turn off to flicker like the original
     double pending_seconds = 0;  // time not yet turned into ticks
 
     // game loop
@@ -98,7 +99,8 @@ int main() {
 
         peek_next_opcode(chippie);
         ui::draw_menu_bar(rom_dialog);
-        const ui::Controls controls = ui::draw_controls_panel(running);
+        const ui::Controls controls =
+            ui::draw_controls_panel(running, flicker_free);
 
         chippie.set_halted(!running);
         if (running) {
@@ -116,7 +118,8 @@ int main() {
         }
 
         BeginTextureMode(screen);
-        chippie.display().render();
+        // while halted, show the true screen, for stepping through the ROM
+        chippie.display().render(flicker_free && running);
         EndTextureMode();
 
         ui::draw_display_panel(screen);

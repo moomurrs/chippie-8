@@ -32,8 +32,9 @@ struct Controls {
     float height;       // of the panel, so that others can go below it
 };
 
-// the RUN/HALT toggle, which updates running, and the step button
-Controls draw_controls_panel(bool& running);
+// the RUN/HALT toggle, which updates running, the step button and the
+// flicker-free toggle, which updates flicker_free
+Controls draw_controls_panel(bool& running, bool& flicker_free);
 
 void draw_display_panel(const RenderTexture2D& screen);
 

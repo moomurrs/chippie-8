@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 
 class Display {
@@ -13,6 +14,9 @@ class Display {
     static constexpr std::size_t WIDTH = 64;
     static constexpr std::size_t HEIGHT = 32;
     using PixelBuffer = std::array<std::array<bool, WIDTH>, HEIGHT>;
+    // when flicker-free, a pixel stays lit on screen until it has been off for
+    // this many ticks
+    static constexpr std::uint8_t HOLD_TICKS = 4;
 
     Display() = delete;
     Display(float mag, Color background, Color pixel)
@@ -22,15 +26,37 @@ class Display {
     }
 
     // render screen pixels, according to pixel buffer data
-    void render() const {
+    void render(bool flicker_free) const {
         // ClearBackground(DARKGRAY);
         for (std::size_t i = 0; i < HEIGHT; i++) {
             for (std::size_t j = 0; j < WIDTH; j++) {
                 draw_block(j, i,
-                           pixel_buffer[i][j] ? pixel_color : background_color);
+                           is_lit(j, i, flicker_free) ? pixel_color
+                                                      : background_color);
             }
         }
     }
+
+    // whether render() shows the pixel at column x, row y as on
+    bool is_lit(std::size_t x, std::size_t y, bool flicker_free) const {
+        return pixel_buffer[y][x] || (flicker_free && hold_ticks[y][x] > 0);
+    }
+
+    // call once per 60 Hz tick, to track which pixels were lit recently
+    void update_hold() {
+        for (std::size_t i = 0; i < HEIGHT; i++) {
+            for (std::size_t j = 0; j < WIDTH; j++) {
+                if (pixel_buffer[i][j]) {
+                    hold_ticks[i][j] = HOLD_TICKS;
+                } else if (hold_ticks[i][j] > 0) {
+                    hold_ticks[i][j]--;
+                }
+            }
+        }
+    }
+
+    // forget recently lit pixels, so that they don't carry over to a new ROM
+    void reset_hold() { hold_ticks = {}; }
 
     // for testing
     void render_pixel(int x, int y, bool is_on) const {
@@ -101,6 +127,8 @@ class Display {
     const float pixel_width = 10 * magnifier;
 
     PixelBuffer pixel_buffer{};  // HEIGHT rows, WIDTH cols
+    // ticks left for which each pixel is still shown when flicker-free
+    std::array<std::array<std::uint8_t, WIDTH>, HEIGHT> hold_ticks{};
 
     const Color background_color;
     const Color pixel_color;

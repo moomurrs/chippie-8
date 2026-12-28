@@ -63,6 +63,7 @@ class Chippie {
             // play sound
             _beeper.play();
         }
+        _display.update_hold();
     }
 
     void fetch() {
@@ -714,6 +715,7 @@ class Chippie {
         }
         // clear pixel buffer
         _display.clear();
+        _display.reset_hold();
         // zero out registers for fresh start
         _memory.erase_memory(false);
         // the new ROM may be shorter than the last one
