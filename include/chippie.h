@@ -679,9 +679,6 @@ class Chippie {
         }
     }
 
-    // empty when nothing has gone wrong
-    const std::string& error_message() const { return _error_message; }
-
     // load_rom_to_ram, but a bad file is reported instead of thrown
     bool try_load_rom(const std::filesystem::path& file_path) {
         try {
@@ -695,7 +692,6 @@ class Chippie {
 
     void load_rom_to_ram(const std::filesystem::path& file_path) {
         spdlog::info("Loading into ram from rom.");
-        _error_message.clear();
         if (this->_status == Chippie::State::ERROR) {
             // clear out error if running loading new rom
             this->_status = Chippie::State::RUNNING;
@@ -770,12 +766,9 @@ class Chippie {
     std::uint8_t second_half{};
     State _status = Chippie::State::RUNNING;  // Chippie core status
 
-    std::string _error_message;
-
-    // the one place a failure is recorded: log, screen and status
+    // the one place a failure is recorded: log and status
     void report(const std::string& message) {
         spdlog::error(message);
-        _error_message = message;
         set_error();
     }
 

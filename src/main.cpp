@@ -10,6 +10,7 @@
 #include <raylib.h>
 #include <rlImGui.h>
 #include <rlImGuiColors.h>
+#include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 // clang-format off: sorting would move this above imgui.h, which it needs first
@@ -36,6 +38,7 @@ constexpr std::size_t INSTRUCTIONS_PER_FRAME = 10;  // 600 Hz at 60 frames
 constexpr float SIDEBAR_WIDTH = 300.0f;
 constexpr float PANEL_GAP = 10.0f;
 constexpr float CONTROL_HEIGHT = 36.0f;
+constexpr std::size_t MESSAGE_HISTORY = 50;  // log messages kept for the UI
 
 // a titled window pinned in place; pair with ImGui::End()
 static void begin_panel(const char* title, ImVec2 position, ImVec2 size) {
@@ -120,11 +123,48 @@ static ImVec4 state_color(Chippie::State state) {
     }
 }
 
-// emulator state, loaded ROM, next opcode and any error
+// the latest info, error and critical log messages, oldest first, in a box that
+// fills the rest of the window
+static void draw_messages(spdlog::sinks::ringbuffer_sink_mt& messages) {
+    ImGui::BeginChild("messages", {0.0f, 0.0f}, ImGuiChildFlags_Borders);
+    for (const auto& message : messages.last_raw()) {
+        const char* tag = nullptr;
+        ImVec4 color = theme::BAD;
+        switch (message.level) {
+            case spdlog::level::info:
+                tag = "[INFO]";
+                color = theme::TEXT;
+                break;
+            case spdlog::level::err:
+                tag = "[ERROR]";
+                break;
+            case spdlog::level::critical:
+                tag = "[CRITICAL]";
+                break;
+            default:
+                continue;  // warnings are not shown
+        }
+
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        // the payload is not null-terminated
+        ImGui::TextWrapped("%s %.*s", tag,
+                           static_cast<int>(message.payload.size()),
+                           message.payload.data());
+        ImGui::PopStyleColor();
+    }
+    // follow new messages, unless the user has scrolled up
+    if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
+        ImGui::SetScrollHereY(1.0f);
+    }
+    ImGui::EndChild();
+}
+
+// emulator state, loaded ROM, next opcode and log messages
 static void draw_status_panel(const Chippie& chippie,
+                              spdlog::sinks::ringbuffer_sink_mt& messages,
                               const std::string& rom_name, bool running,
                               ImVec2 position, ImVec2 size) {
-    const bool has_error = !chippie.error_message().empty();
+    const bool has_error = chippie.status() == Chippie::State::ERROR;
 
     // outlined in red while there is an error
     ImGui::PushStyleColor(ImGuiCol_Border,
@@ -159,13 +199,7 @@ static void draw_status_panel(const Chippie& chippie,
 
     ImGui::Spacing();
     ImGui::SeparatorText("Messages");
-    if (has_error) {
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::BAD);
-        ImGui::TextWrapped("%s", chippie.error_message().c_str());
-        ImGui::PopStyleColor();
-    } else {
-        ImGui::TextDisabled("No errors");
-    }
+    draw_messages(messages);
 
     ImGui::End();
 }
@@ -178,7 +212,13 @@ int main() {
     // Create the window and OpenGL context
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Chippie-8");
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
-    spdlog::set_level(spdlog::level::err);
+    spdlog::set_level(spdlog::level::info);
+    // keep recent messages for the STATUS window; added before Chippie is
+    // created so that its startup messages are caught
+    const auto messages =
+        std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(MESSAGE_HISTORY);
+    messages->set_level(spdlog::level::info);
+    spdlog::default_logger()->sinks().push_back(messages);
 
     // Set up Dear ImGui on top of raylib
     rlImGuiSetLoadFontsCallback(theme::load_fonts);
@@ -312,7 +352,7 @@ int main() {
 
         draw_display_panel(screen, origin, {display_width, height});
         draw_status_panel(
-            chippie, rom_text, running,
+            chippie, *messages, rom_text, running,
             {sidebar_x, origin.y + controls_height + PANEL_GAP},
             {SIDEBAR_WIDTH, height - controls_height - PANEL_GAP});
 
