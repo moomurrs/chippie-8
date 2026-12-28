@@ -36,7 +36,7 @@ struct Controls {
 // flicker-free toggle, which updates flicker_free
 Controls draw_controls_panel(bool& running, bool& flicker_free);
 
-void draw_display_panel(const RenderTexture2D& screen);
+void draw_display_panel(const RenderTexture2D& screen, bool paused);
 
 // emulator state, next opcode, loaded ROM and logs, below the controls
 void draw_status_panel(const Chippie& chippie, const LogHistory& logs,

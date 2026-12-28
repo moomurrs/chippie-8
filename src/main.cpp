@@ -122,7 +122,8 @@ int main() {
         chippie.display().render(flicker_free && running);
         EndTextureMode();
 
-        ui::draw_display_panel(screen);
+        ui::draw_display_panel(screen,
+                               chippie.status() == Chippie::State::HALTED);
         ui::draw_status_panel(chippie, logs, rom_name, running,
                               controls.height);
         rom_dialog.Display();  // the (modal) dialog opened from the File menu
