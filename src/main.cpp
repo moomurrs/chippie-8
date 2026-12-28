@@ -60,6 +60,7 @@ int main() {
     // Create the window and OpenGL context
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Chippie-8");
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
+    SetExitKey(KEY_NULL);  // Esc is handled in the game loop
     ui::setup();
 
     // before Chippie is created, so that its startup messages are caught
@@ -82,9 +83,10 @@ int main() {
     bool running = true;         // state of the RUN/HALT toggle
     bool flicker_free = true;    // turn off to flicker like the original
     double pending_seconds = 0;  // time not yet turned into ticks
+    bool quit = false;           // set by Esc
 
     // game loop
-    while (!WindowShouldClose()) {
+    while (!quit && !WindowShouldClose()) {
         if (rom_dialog.HasSelected()) {
             const fs::path rom_path = rom_dialog.GetSelected();
             if (chippie.try_load_rom(rom_path)) {
@@ -97,13 +99,21 @@ int main() {
         ClearBackground(rlImGuiColors::Convert(theme::BACKGROUND));
         rlImGuiBegin();  // widgets are drawn on top at rlImGuiEnd()
 
+        // Esc quits, unless a menu or the file dialog is open
+        if (IsKeyPressed(KEY_ESCAPE) &&
+            !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+            quit = true;
+        }
+
         peek_next_opcode(chippie);
         ui::draw_menu_bar(rom_dialog);
         const ui::Controls controls =
             ui::draw_controls_panel(running, flicker_free);
 
-        chippie.set_halted(!running);
-        if (running) {
+        // pause behind the file dialog, so that typing there doesn't play
+        const bool emulating = running && !rom_dialog.IsOpened();
+        chippie.set_halted(!emulating);
+        if (emulating) {
             // run as many ticks as the elapsed time covers, dropping the
             // backlog after a stall
             pending_seconds =

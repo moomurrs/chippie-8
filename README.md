@@ -32,7 +32,7 @@ CHIP-8 keypad          Your keyboard
 A  0  B  F             Z  X  C  V
 ```
 
-Press `Esc` to quit.
+Press `Esc` to close the **Open ROM** dialog, or to quit when no dialog or menu is open. The program pauses while the dialog is open.
 
 The two included games use these keys:
 
