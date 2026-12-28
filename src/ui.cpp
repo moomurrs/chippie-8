@@ -193,7 +193,8 @@ ImGui::FileBrowser make_rom_dialog(const std::filesystem::path& start_folder,
     constexpr int HEIGHT = 420;
 
     // unreadable entries are skipped rather than thrown
-    ImGui::FileBrowser dialog{ImGuiFileBrowserFlags_SkipItemsCausingError,
+    ImGui::FileBrowser dialog{ImGuiFileBrowserFlags_SkipItemsCausingError |
+                                  ImGuiFileBrowserFlags_CloseOnEsc,
                               start_folder};
     dialog.SetTitle("Open ROM");
     dialog.SetWindowSize(WIDTH, HEIGHT);
