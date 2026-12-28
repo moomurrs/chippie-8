@@ -15,6 +15,7 @@ CHIP-8 is a small virtual machine from the 1970s, used to write games for early 
 - **File > Open ROM** file browser for loading any `.ch8` file
 - **Run / Halt** switch to pause the program
 - **Step Forward** to run one instruction at a time while halted, with the next opcode shown in the status panel
+- **Messages** and **Debug** tabs in the status panel, showing recent log messages and an instruction trace
 - Unit tests for the emulator's memory, registers, stack, fonts and ROM loading
 
 ## Controls
@@ -178,8 +179,10 @@ Then create the CMake preset in VSCode:
 | Display | [`include/display.h`](include/display.h) | 64×32 pixel buffer, drawn with raylib |
 | Beeper | [`include/beeper.h`](include/beeper.h) | Plays the beep via raylib |
 | Input | [`include/input.h`](include/input.h) | Maps the keyboard to the CHIP-8 keypad |
-| Window and panels | [`src/main.cpp`](src/main.cpp) | Main loop, menu bar and panels |
+| Program | [`src/main.cpp`](src/main.cpp) | Window setup, main loop and CPU timing |
+| UI | [`src/ui.cpp`](src/ui.cpp) | Menu bar, panels and file dialog |
 | Theme | [`include/theme.h`](include/theme.h) | UI colors, fonts and spacing |
+| Log history | [`include/log_history.h`](include/log_history.h) | Keeps recent log lines for the status panel |
 
 Programs are loaded at address `0x200`, and the built-in font for the characters `0`–`F` sits at `0x050`.
 

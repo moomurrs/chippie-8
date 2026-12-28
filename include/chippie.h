@@ -756,9 +756,9 @@ class Chippie {
 
     // Members are built in order, so a second Chippie throws
     // before its Beeper can re-open the audio device.
-    SingleInstance _single_instance{};   // must be first
+    SingleInstance _single_instance{};  // must be first
     Display _display{1.0f, {7, 10, 14, 255}, {94, 234, 212, 255}};
-    Memory _memory{};                    // internal chip8 memory
+    Memory _memory{};  // internal chip8 memory
     Beeper _beeper{};
     Input _input{};
     std::uint16_t instruction_set{};
