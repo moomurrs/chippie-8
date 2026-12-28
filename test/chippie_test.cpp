@@ -137,3 +137,32 @@ TEST_CASE("font Test") {
     REQUIRE_THROWS(chippie.memory().font_byte(-1));
     REQUIRE_THROWS(chippie.memory().font_byte(80));
 }
+
+TEST_CASE("flicker-free holds a pixel for a few ticks after it goes off") {
+    Chippie chippie{};
+    Display& display = chippie.display();
+
+    display.pixels()[0][0] = true;
+    chippie.tick();
+    display.pixels()[0][0] = false;
+
+    for (int i = 1; i < Display::HOLD_TICKS; i++) {
+        chippie.tick();
+        REQUIRE(display.is_lit(0, 0, true));
+        REQUIRE_FALSE(display.is_lit(0, 0, false));
+    }
+    chippie.tick();
+    REQUIRE_FALSE(display.is_lit(0, 0, true));
+}
+
+TEST_CASE("loading a ROM drops held pixels") {
+    const std::string rom = make_rom("chippie_hold.ch8", 2, '\x00');
+
+    Chippie chippie{};
+    chippie.display().pixels()[0][0] = true;
+    chippie.tick();
+    chippie.load_rom_to_ram(rom);
+    REQUIRE_FALSE(chippie.display().is_lit(0, 0, true));
+
+    std::filesystem::remove(rom);
+}

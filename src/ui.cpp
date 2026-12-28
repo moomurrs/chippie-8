@@ -207,7 +207,7 @@ void draw_menu_bar(ImGui::FileBrowser& rom_dialog) {
     ImGui::EndMainMenuBar();
 }
 
-Controls draw_controls_panel(bool& running) {
+Controls draw_controls_panel(bool& running, bool& flicker_free) {
     const Layout layout = current_layout();
     begin_panel("CONTROLS", {layout.sidebar_x, layout.origin.y},
                 {SIDEBAR_WIDTH, 0.0f});
@@ -222,6 +222,9 @@ Controls draw_controls_panel(bool& running) {
     const bool step_pressed = ImGui::Button(
         ICON_FA_FORWARD_STEP "  Step Forward", {-FLT_MIN, CONTROL_HEIGHT});
     ImGui::EndDisabled();
+
+    // only changes what is drawn, not how the ROM runs
+    ImGui::Toggle("Flicker-free", &flicker_free, ImGuiToggleFlags_Animated);
 
     const float height = ImGui::GetWindowHeight();
     ImGui::End();

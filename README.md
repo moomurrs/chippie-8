@@ -14,6 +14,7 @@ CHIP-8 is a small virtual machine from the 1970s, used to write games for early 
 - Separate display, controls and status panels that resize with the window
 - **File > Open ROM** file browser for loading any `.ch8` file
 - **Run / Halt** switch to pause the program
+- **Flicker-free** switch that keeps a pixel on screen briefly after it is turned off (on by default, and not applied while halted)
 - **Step Forward** to run one instruction at a time while halted, with the next opcode shown in the status panel
 - **Messages** and **Debug** tabs in the status panel, showing recent log messages and an instruction trace
 - Unit tests for the emulator's memory, registers, stack, fonts and ROM loading
@@ -208,7 +209,7 @@ CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the
 - [raylib](https://github.com/raysan5/raylib) for graphics, audio and input
 - [Dear ImGui](https://github.com/ocornut/imgui) for the on-screen controls, with [rlImGui](https://github.com/raylib-extras/rlImGui) connecting it to raylib
 - [imgui-filebrowser](https://github.com/AirGuanZ/imgui-filebrowser) for the **Open ROM** dialog
-- [imgui_toggle](https://github.com/cmdwtf/imgui_toggle) for the run/halt switch
+- [imgui_toggle](https://github.com/cmdwtf/imgui_toggle) for the switches
 - [spdlog](https://github.com/gabime/spdlog) for logging
 - [doctest](https://github.com/doctest/doctest) for unit tests
 - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) for the numbered test ROMs
