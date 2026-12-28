@@ -39,6 +39,7 @@ constexpr float SIDEBAR_WIDTH = 300.0f;
 constexpr float PANEL_GAP = 10.0f;
 constexpr float CONTROL_HEIGHT = 36.0f;
 constexpr std::size_t MESSAGE_HISTORY = 50;  // log messages kept for the UI
+constexpr std::size_t TRACE_HISTORY = 200;   // trace lines kept for the UI
 
 // a titled window pinned in place; pair with ImGui::End()
 static void begin_panel(const char* title, ImVec2 position, ImVec2 size) {
@@ -159,9 +160,31 @@ static void draw_messages(spdlog::sinks::ringbuffer_sink_mt& messages) {
     ImGui::EndChild();
 }
 
-// emulator state, loaded ROM, next opcode and log messages
+// the latest trace log lines, oldest first, in a box that fills the rest of the
+// window
+static void draw_trace(spdlog::sinks::ringbuffer_sink_mt& traces) {
+    ImGui::BeginChild("trace", {0.0f, 0.0f}, ImGuiChildFlags_Borders);
+    ImGui::PushFont(theme::mono_font, 0.0f);
+    for (const auto& message : traces.last_raw()) {
+        if (message.level != spdlog::level::trace) {
+            continue;  // the other levels are under Messages
+        }
+        // the payload is not null-terminated
+        ImGui::TextWrapped("%.*s", static_cast<int>(message.payload.size()),
+                           message.payload.data());
+    }
+    ImGui::PopFont();
+    // follow new lines, unless the user has scrolled up
+    if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
+        ImGui::SetScrollHereY(1.0f);
+    }
+    ImGui::EndChild();
+}
+
+// emulator state, loaded ROM, next opcode and logs
 static void draw_status_panel(const Chippie& chippie,
                               spdlog::sinks::ringbuffer_sink_mt& messages,
+                              spdlog::sinks::ringbuffer_sink_mt& traces,
                               const std::string& rom_name, bool running,
                               ImVec2 position, ImVec2 size) {
     const bool has_error = chippie.status() == Chippie::State::ERROR;
@@ -172,34 +195,49 @@ static void draw_status_panel(const Chippie& chippie,
     begin_panel("STATUS", position, size);
     ImGui::PopStyleColor();
 
-    ImGui::TextDisabled("State");
-    const ImVec4 color = state_color(chippie.status());
-    const ImVec2 cursor = ImGui::GetCursorScreenPos();
-    const float line = ImGui::GetTextLineHeight();
-    ImGui::GetWindowDrawList()->AddCircleFilled(
-        {cursor.x + 5.0f, cursor.y + line / 2.0f}, 5.0f,
-        ImGui::GetColorU32(color));
-    ImGui::SetCursorScreenPos({cursor.x + 18.0f, cursor.y});
-    ImGui::TextColored(color, "%s", chippie.status_name());
+    // state and next opcode side by side, leaving more height for the logs
+    if (ImGui::BeginTable("summary", 2)) {
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("State");
+        const ImVec4 color = state_color(chippie.status());
+        const ImVec2 cursor = ImGui::GetCursorScreenPos();
+        const float line = ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddCircleFilled(
+            {cursor.x + 5.0f, cursor.y + line / 2.0f}, 5.0f,
+            ImGui::GetColorU32(color));
+        ImGui::SetCursorScreenPos({cursor.x + 18.0f, cursor.y});
+        ImGui::TextColored(color, "%s", chippie.status_name());
+
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("Next opcode");
+        ImGui::PushFont(theme::mono_font, 0.0f);
+        // only shown while halted, as it changes too fast to read while running
+        if (running) {
+            ImGui::TextDisabled("0x----");
+        } else {
+            ImGui::TextColored(theme::WARNING, "0x%04x",
+                               chippie.get_instruction());
+        }
+        ImGui::PopFont();
+        ImGui::EndTable();
+    }
 
     ImGui::Spacing();
     ImGui::TextDisabled("ROM");
     ImGui::TextWrapped("%s", rom_name.c_str());
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Next opcode");
-    ImGui::PushFont(theme::mono_font, 0.0f);
-    // only shown while halted, as it changes too fast to read while running
-    if (running) {
-        ImGui::TextDisabled("0x----");
-    } else {
-        ImGui::TextColored(theme::WARNING, "0x%04x", chippie.get_instruction());
+    if (ImGui::BeginTabBar("logs")) {
+        if (ImGui::BeginTabItem("Messages")) {
+            draw_messages(messages);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Debug")) {
+            draw_trace(traces);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
     }
-    ImGui::PopFont();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText("Messages");
-    draw_messages(messages);
 
     ImGui::End();
 }
@@ -212,13 +250,18 @@ int main() {
     // Create the window and OpenGL context
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Chippie-8");
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
-    spdlog::set_level(spdlog::level::info);
+    spdlog::set_level(spdlog::level::trace);
+    // the console keeps showing only info and above
+    spdlog::default_logger()->sinks().front()->set_level(spdlog::level::info);
     // keep recent messages for the STATUS window; added before Chippie is
     // created so that its startup messages are caught
     const auto messages =
         std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(MESSAGE_HISTORY);
     messages->set_level(spdlog::level::info);
     spdlog::default_logger()->sinks().push_back(messages);
+    const auto traces =
+        std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(TRACE_HISTORY);
+    spdlog::default_logger()->sinks().push_back(traces);
 
     // Set up Dear ImGui on top of raylib
     rlImGuiSetLoadFontsCallback(theme::load_fonts);
@@ -275,8 +318,10 @@ int main() {
         ClearBackground(rlImGuiColors::Convert(theme::BACKGROUND));
         rlImGuiBegin();  // widgets are drawn on top at rlImGuiEnd()
 
-        // load next instruction into memory
+        // peek at the next opcode, without tracing it every frame
+        spdlog::set_level(spdlog::level::info);
         chippie.fetch();
+        spdlog::set_level(spdlog::level::trace);
 
         draw_menu_bar(file_dialog);
 
@@ -340,7 +385,8 @@ int main() {
         } else {
             // program halted
             if (step_forward) {
-                // execute instruction
+                // fetch again so that the step is traced, then execute
+                chippie.fetch();
                 chippie.decode_execute_opcode();
                 // update clocks
                 chippie.tick();
@@ -352,7 +398,7 @@ int main() {
 
         draw_display_panel(screen, origin, {display_width, height});
         draw_status_panel(
-            chippie, *messages, rom_text, running,
+            chippie, *messages, *traces, rom_text, running,
             {sidebar_x, origin.y + controls_height + PANEL_GAP},
             {SIDEBAR_WIDTH, height - controls_height - PANEL_GAP});
 
