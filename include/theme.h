@@ -1,9 +1,10 @@
 #pragma once
 
 #include <imgui.h>
-#include <raylib.h>
 
-#include <filesystem>
+// generated from the font files by CMake
+#include "Cousine_Regular.h"
+#include "Roboto_Medium.h"
 
 // Colors, fonts and spacing for the whole UI
 namespace theme {
@@ -32,29 +33,25 @@ constexpr float FONT_SIZE = 17.0f;
 // fixed-width font for machine values; set by load_fonts()
 inline ImFont* mono_font = nullptr;
 
-// load a font from the fonts/ folder next to the program, falling back to the
-// font built into ImGui if the file is missing
-inline ImFont* add_font(const char* file_name) {
-    const std::filesystem::path file =
-        std::filesystem::path(GetApplicationDirectory()) / "fonts" / file_name;
-    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+// load one of the fonts embedded in the program
+inline ImFont* add_font(const unsigned char* compressed_data,
+                        unsigned int compressed_size) {
     ImFontConfig config;
     config.SizePixels = 13.0f;  // matches the icon font rlImGui merges in
-
-    if (std::filesystem::exists(file)) {
-        return atlas->AddFontFromFileTTF(file.u8string().c_str(),
-                                         config.SizePixels, &config);
-    }
-    return atlas->AddFontDefaultVector(&config);
+    return ImGui::GetIO().Fonts->AddFontFromMemoryCompressedTTF(
+        compressed_data, static_cast<int>(compressed_size), config.SizePixels,
+        &config);
 }
 
 // Pick the scalable fonts explicitly. AddFontDefault(), which rlImGui would
 // call, chooses by display scale before the scale is known, and ImGui asserts
 // if the choice would differ on the first frames (as on a high DPI display)
 inline void load_fonts() {
-    mono_font = add_font("Cousine-Regular.ttf");
+    mono_font = add_font(Cousine_Regular_compressed_data,
+                         Cousine_Regular_compressed_size);
     // added last, so that rlImGui merges its icons into the interface font
-    ImGui::GetIO().FontDefault = add_font("Roboto-Medium.ttf");
+    ImGui::GetIO().FontDefault = add_font(Roboto_Medium_compressed_data,
+                                          Roboto_Medium_compressed_size);
 }
 
 inline void apply_style() {

@@ -87,9 +87,36 @@ else()
         -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
+# ---- Embedded fonts --------------------------------------------------------
+# The UI fonts that come with Dear ImGui are turned into headers while building,
+# so the program needs no font files
+add_executable(binary_to_compressed_c
+    "${imgui_SOURCE_DIR}/misc/fonts/binary_to_compressed_c.cpp")
+set(font_header_dir "${PROJECT_BINARY_DIR}/generated")
+set(font_headers)
+foreach(font Roboto-Medium Cousine-Regular)
+    set(font_file "${imgui_SOURCE_DIR}/misc/fonts/${font}.ttf")
+    string(REPLACE "-" "_" symbol "${font}")
+    set(header "${font_header_dir}/${symbol}.h")
+    add_custom_command(OUTPUT "${header}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${font_header_dir}"
+        COMMAND ${CMAKE_COMMAND}
+            "-DTOOL=$<TARGET_FILE:binary_to_compressed_c>"
+            "-DFONT=${font_file}"
+            "-DSYMBOL=${symbol}"
+            "-DOUTPUT=${header}"
+            -P "${PROJECT_SOURCE_DIR}/cmake/embed_font.cmake"
+        DEPENDS binary_to_compressed_c "${font_file}"
+            "${PROJECT_SOURCE_DIR}/cmake/embed_font.cmake"
+        VERBATIM
+    )
+    list(APPEND font_headers "${header}")
+endforeach()
+
 # ---- Emulator --------------------------------------------------------------
-add_executable(chippie-8 src/main.cpp)
+add_executable(chippie-8 src/main.cpp ${font_headers})
 target_link_libraries(chippie-8 PRIVATE chippie_common imgui_ui)
+target_include_directories(chippie-8 SYSTEM PRIVATE "${font_header_dir}")
 
 # Same output folder on every system and configuration
 set_target_properties(chippie-8 PROPERTIES
@@ -107,15 +134,10 @@ if(MSVC)
     target_link_options(chippie-8 PRIVATE /ENTRY:mainCRTStartup)
 endif()
 
-# Copy the ROMs and the UI fonts (bundled with Dear ImGui) next to the program
+# Copy the ROMs next to the program
 add_custom_target(copy_assets
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${PROJECT_SOURCE_DIR}/roms" "${PROJECT_BINARY_DIR}/bin/roms"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_BINARY_DIR}/bin/fonts"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf"
-        "${imgui_SOURCE_DIR}/misc/fonts/Cousine-Regular.ttf"
-        "${PROJECT_BINARY_DIR}/bin/fonts"
     VERBATIM
 )
 add_dependencies(chippie-8 copy_assets)

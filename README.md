@@ -103,7 +103,7 @@ For rebuilding from scratch to avoid stale binaries:
 cmake --build out --config Release --clean-first
 ```
 
-The program is written to `out/bin/`, next to a copy of the `roms` folder and the UI fonts (`fonts`: Roboto, Apache 2.0, and Cousine, SIL OFL 1.1). The beep is built into the program. To share a build, copy the whole `out/bin` folder.
+The program is written to `out/bin/`, next to a copy of the `roms` folder. The beep and the UI fonts (Roboto, Apache 2.0, and Cousine, SIL OFL 1.1) are built into the program. To share a build, copy the whole `out/bin` folder.
 
 For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
 
