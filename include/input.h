@@ -42,37 +42,24 @@ class Input {
         return IsKeyDown(key_map.at(static_cast<int>(key)));
     }
 
+    // advance the key stage used by FX0A, and return the key it is waiting on
+    // (NONE if no key has been pressed yet)
     Keys get_pressed_key() {
-        // consumes pressed key from queue
-        // subsequent calls will be blank (even if pressing)
-        int raylib_key = GetKeyPressed();
-
-        Keys key = Keys::NONE;
-
-        for (const auto& [index_key, value_raylib] : key_map) {
-            if (value_raylib == raylib_key) {
-                // raylib -> Keys mapping match found
-                key = static_cast<Keys>(index_key);
-
-                if (key == Keys::NONE) {
-                    // key is either not pressed at all, or pressed but not
-                    // released
-                    if (key_stage == 1) {
-                        // key is held
-                        if (IsKeyUp(
-                                key_map.at(static_cast<int>(released_key)))) {
-                            // key is released, move to last stage
-                            key_stage = 2;
-                        }
-                    }
-                } else {
-                    // key is pressed
+        // read which keys are down, not GetKeyPressed(): raylib empties that
+        // queue every frame, and not every frame runs an instruction
+        if (key_stage == 0) {
+            for (const auto& [index_key, value_raylib] : key_map) {
+                if (IsKeyDown(value_raylib)) {
                     key_stage = 1;
-                    released_key = key;
+                    released_key = static_cast<Keys>(index_key);
+                    break;
                 }
             }
+        } else if (key_stage == 1 &&
+                   IsKeyUp(key_map.at(static_cast<int>(released_key)))) {
+            key_stage = 2;
         }
-        return key;
+        return released_key;
     }
 
     int get_key_stage() const { return key_stage; }
@@ -108,7 +95,6 @@ class Input {
         {static_cast<int>(Keys::ZERO), KEY_X},
         {static_cast<int>(Keys::B), KEY_C},
         {static_cast<int>(Keys::F), KEY_V},
-        {16, KEY_NULL}  // no press
     };
 
     Keys released_key = Keys::NONE;
