@@ -1,4 +1,4 @@
-# Chippie-8
+# Chippie-8 [![build status](https://github.com/moomurrs/chippie-8/actions/workflows/build.yml/badge.svg)](https://github.com/moomurrs/chippie-8/actions/workflows/build.yml) [![test suite](https://github.com/moomurrs/chippie-8/actions/workflows/tests.yml/badge.svg)](https://github.com/moomurrs/chippie-8/actions/workflows/tests.yml)
 
 A [CHIP-8](https://en.wikipedia.org/wiki/CHIP-8) emulator written in C++17 with [raylib](https://www.raylib.com/). It runs on Windows, Linux and macOS from one CMake project.
 
