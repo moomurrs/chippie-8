@@ -158,7 +158,7 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(doctest)
     get_target_property(doctest_includes doctest INTERFACE_INCLUDE_DIRECTORIES)
 
-    add_executable(chippie_test test/chippie_test.cpp)
+    add_executable(chippie_test test/chippie_test.cpp test/opcode_test.cpp)
     target_link_libraries(chippie_test PRIVATE chippie_common doctest::doctest)
     target_include_directories(chippie_test SYSTEM PRIVATE ${doctest_includes})
     # The tests load ROMs by relative path

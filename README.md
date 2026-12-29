@@ -6,6 +6,14 @@ A [CHIP-8](https://en.wikipedia.org/wiki/CHIP-8) emulator written in C++17 with 
 
 CHIP-8 is a small virtual machine from the 1970s, used to write games for early home computers. Chippie-8 reads a CHIP-8 program (a "ROM"), then fetches, decodes and runs its instructions one at a time.
 
+## C++17 highlights
+
+- **Resource ownership:** [`Beeper`](include/beeper.h) uses RAII to open and close the audio device and can't be copied. The project's own code has no manual `new` or `delete`.
+- **Standard library and types:** `std::filesystem` for ROM paths, `std::array` for RAM, registers and the stack, `enum class` for the emulator's state, and `constexpr` in place of magic numbers.
+- **Error handling:** [memory access](include/memory.h) is bounds-checked, so a broken ROM shows an error instead of crashing.
+- **Timing:** the [main loop](src/main.cpp) uses a fixed 60 Hz timestep that doesn't depend on the display's refresh rate.
+- **Build:** [CMake](CMakeLists.txt) pins each downloaded dependency by SHA-256 and embeds the fonts into the program at build time.
+
 ## Features
 
 - All the original CHIP-8 instructions except `0NNN`, which calls native machine code
@@ -17,7 +25,7 @@ CHIP-8 is a small virtual machine from the 1970s, used to write games for early 
 - **Flicker-free** switch that keeps a pixel on screen briefly after it is turned off (on by default, and not applied while halted)
 - **Step Forward** to run one instruction at a time while halted, with the next opcode shown in the status panel
 - **Messages** and **Debug** tabs in the status panel, showing recent log messages and an instruction trace
-- Unit tests for the emulator's memory, registers, stack, fonts and ROM loading
+- Unit tests for instruction execution (including flags, compatibility choices and error cases), memory, registers, stack, fonts and ROM loading
 
 ## Controls
 
@@ -109,6 +117,8 @@ The program is written to `out/bin/`, next to a copy of the `roms` folder. The b
 
 For a debug build, use the `debug` preset in place of `release`. It's written to `out/debug/bin/`.
 
+For IntelliSense in VS Code, install the C/C++ and CMake Tools extensions, then run **CMake: Select Configure Preset** from the Command Palette and pick `release`.
+
 ## Run
 
 Windows:
@@ -137,8 +147,9 @@ For a debug build:
 ctest --preset debug
 ```
 
-Build the binary first, then (re)run tests (to prevent stale tests from showing up)
-```bash
+On Windows only, this PowerShell command rebuilds and then runs the tests, so you don't run a stale test program:
+
+```powershell
 cmake --build out --config Release --parallel; if ($?) { ctest --test-dir out -C Release --output-on-failure }
 ```
 
@@ -157,19 +168,6 @@ Ubuntu and macOS:
 ```
 
 The `test` folder also has ROMs that exercise specific instructions and behaviours. Load them with **File > Open ROM** to check them by eye.
-
-## Development with VSCode
-
-To get VSCode linter to work:
-
-1. Install the C/C++ VSCode extension
-2. Install the CMake Tools VSCode extension
-
-Then create the CMake preset in VSCode:
-1. `Ctrl + Shift + P`
-2. CMake: Select Configure Preset
-    - Pick release
-
 
 ## How it works
 
@@ -197,12 +195,13 @@ CHIP-8 interpreters disagree on how some instructions behave. Chippie-8 does the
 | `8XY6`, `8XYE` | Copy `VY` into `VX`, then shift |
 | `FX55`, `FX65` | Advance the index register `I` |
 | `BNNN` | Jump to `NNN` plus `V0` |
-| `DXYN` | Wrap the starting position, clip sprites at the screen edges |
+| `DXYN` | Wrap the starting position, clip sprites at the screen edges, then wait for the next 60 Hz frame |
+| `FX0A` | Wait for a key to be pressed and then released |
+| `FX1E` | Set `VF` to 1 if `I` goes past `0xFFF`, and wrap `I` to 12 bits; otherwise leave `VF` unchanged |
 
 ## Known limitations
 
 - SUPER-CHIP and XO-CHIP are not supported. Most of their instructions stop the ROM and show an error on screen, but a few are misread or do nothing.
-- The unit tests don't yet cover individual instructions.
 
 ## Credits
 
